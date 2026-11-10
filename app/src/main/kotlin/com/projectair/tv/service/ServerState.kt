@@ -17,6 +17,9 @@ enum class Phase {
     /** A device is mirroring its screen. */
     MIRRORING,
 
+    /** A device streams audio only (music, podcasts); see [ServerState.nowPlaying]. */
+    MUSIC,
+
     /** The server could not start; see [ServerState.error]. */
     ERROR,
 }
@@ -90,4 +93,6 @@ data class ServerState(
     val pin: PinPrompt? = null,
     /** Shown on top of every screen while a device waits to be let in. */
     val approval: ApprovalRequest? = null,
+    /** What the device plays; set in [Phase.MUSIC] only. */
+    val nowPlaying: NowPlaying? = null,
 )

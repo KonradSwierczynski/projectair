@@ -13,6 +13,8 @@
     <string name="status_connected_detail">Un appareil est connecté</string>
     <string name="status_mirroring">Recopie de l\'écran</string>
     <string name="status_mirroring_detail">Réception d\'un écran</string>
+    <string name="status_music">Lecture audio</string>
+    <string name="status_music_detail">Un appareil diffuse uniquement du son</string>
     <string name="status_error">Problème</string>
     <string name="status_error_detail">Une erreur s\'est produite</string>
     <string name="detail_name">Nom</string>

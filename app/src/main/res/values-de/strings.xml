@@ -13,6 +13,8 @@
     <string name="status_connected_detail">Ein Gerät ist verbunden</string>
     <string name="status_mirroring">Bildschirmsynchronisierung</string>
     <string name="status_mirroring_detail">Ein Bildschirm wird empfangen</string>
+    <string name="status_music">Audiowiedergabe</string>
+    <string name="status_music_detail">Ein Gerät gibt nur Ton wieder</string>
     <string name="status_error">Problem</string>
     <string name="status_error_detail">Etwas ist schiefgelaufen</string>
     <string name="detail_name">Name</string>

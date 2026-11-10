@@ -160,10 +160,11 @@ class ServerController(
         }
     }
 
-    private fun sessionActive(): Boolean {
-        val phase = _state.value.phase
-        return phase == Phase.CONNECTED || phase == Phase.MIRRORING
-    }
+    private fun sessionActive(): Boolean = inSession(_state.value.phase)
+
+    /** Whether a device is connected in [phase]: a restart would cut it off, and "disconnect" means it. */
+    private fun inSession(phase: Phase): Boolean =
+        phase == Phase.CONNECTED || phase == Phase.MIRRORING || phase == Phase.MUSIC
 
     private fun setPendingConfig(config: ServerConfig?) {
         pendingConfig = config
@@ -322,9 +323,10 @@ class ServerController(
 
     private fun endSession() {
         stopMedia()
+        musicSounding = false
         _state.update {
-            if (it.phase == Phase.CONNECTED || it.phase == Phase.MIRRORING) {
-                it.copy(phase = Phase.READY, client = null, stream = StreamInfo())
+            if (inSession(it.phase)) {
+                it.copy(phase = Phase.READY, client = null, stream = StreamInfo(), nowPlaying = null)
             } else {
                 it
             }
@@ -390,10 +392,19 @@ class ServerController(
         audioFrames.set(0)
         resetRates = true
         _state.update {
+            // The same device asking again (it does when it resumes after a
+            // pause) keeps what it was doing; another one starts afresh.
+            val sameDevice = it.client?.deviceId == deviceId
+            val phase = when {
+                it.phase == Phase.MIRRORING -> Phase.MIRRORING
+                it.phase == Phase.MUSIC && sameDevice -> Phase.MUSIC
+                else -> Phase.CONNECTED
+            }
             it.copy(
-                phase = if (it.phase == Phase.MIRRORING) Phase.MIRRORING else Phase.CONNECTED,
+                phase = phase,
                 client = ClientInfo(name, model, deviceId, System.currentTimeMillis()),
                 stream = StreamInfo(),
+                nowPlaying = if (phase == Phase.MUSIC) it.nowPlaying else null,
             )
         }
         return true
@@ -525,7 +536,7 @@ class ServerController(
         _state.update {
             when {
                 it.phase == Phase.OFF || it.phase == Phase.ERROR -> it
-                running -> it.copy(phase = Phase.MIRRORING)
+                running -> it.copy(phase = Phase.MIRRORING, nowPlaying = null)
                 it.client != null -> it.copy(phase = Phase.CONNECTED)
                 else -> it.copy(phase = Phase.READY)
             }
@@ -572,16 +583,35 @@ class ServerController(
         EventLog.i("audio stream: $codec, $samplesPerFrame samples per frame" +
             (if (usingScreen) ", using the screen" else "") + (if (isMedia) ", media" else ""))
         audioPlayer.setFormat(ct, samplesPerFrame)
-        _state.update { it.copy(stream = it.stream.copy(audioCodec = codec)) }
+        val music = AirPlayAudio.isMusic(ct)
+        musicSounding = false
+        if (music && _state.value.phase == Phase.CONNECTED) EventLog.i("audio-only streaming started")
+        _state.update {
+            // Sound without a picture: a connected device starts streaming
+            // music. Mirroring stays mirroring whatever its sound is.
+            val startsMusic = music && (it.phase == Phase.CONNECTED || it.phase == Phase.MUSIC)
+            it.copy(
+                phase = if (startsMusic) Phase.MUSIC else it.phase,
+                stream = it.stream.copy(audioCodec = codec),
+                nowPlaying = if (startsMusic) (it.nowPlaying ?: NowPlaying()).withPlaying(false, now()) else it.nowPlaying,
+            )
+        }
     }
 
     override fun onAudioData(data: ByteArray, ct: Int, ntpTimeNs: Long, sequence: Int) {
         audioFrames.incrementAndGet()
         audioPlayer.submit(data, ct)
+        if (!musicSounding && AirPlayAudio.isMusic(ct)) {
+            musicSounding = true
+            updateNowPlaying { it.withPlaying(true, now()) }
+        }
     }
 
     override fun onAudioFlush() {
         audioPlayer.flush()
+        // the sender paused or seeks; sound that follows means it plays again
+        musicSounding = false
+        updateNowPlaying { it.withPlaying(false, now()) }
     }
 
     override fun onAudioVolume(db: Float) {
@@ -590,13 +620,86 @@ class ServerController(
 
     override fun onAudioStop() {
         audioPlayer.stop()
+        // The audio stream was torn down, but the device is still connected
+        // (it does this when paused for a while): the Now Playing screen
+        // stays, paused, until the connection closes.
+        musicSounding = false
+        updateNowPlaying { it.withPlaying(false, now()) }
     }
 
-    override fun onMetadata(data: ByteArray) = Unit
+    // ---- what is playing (audio-only streaming) ----
 
-    override fun onCoverArt(data: ByteArray) = Unit
+    /** Whether music sound arrives since the last flush; only touched on UxPlay's audio thread. */
+    @Volatile
+    private var musicSounding = false
 
-    override fun onProgress(start: Long, current: Long, end: Long) = Unit
+    /** When the last cover art and progress arrived ([now] clock); only touched on UxPlay's audio thread. */
+    private var coverArtAtMs = 0L
+    private var progressAtMs = 0L
+
+    private fun now(): Long = SystemClock.elapsedRealtime()
+
+    /** Applies [change] to what is playing; nothing outside [Phase.MUSIC]. */
+    private inline fun updateNowPlaying(crossinline change: (NowPlaying) -> NowPlaying) {
+        _state.update { state ->
+            val playing = state.nowPlaying
+            if (state.phase != Phase.MUSIC || playing == null) state else state.copy(nowPlaying = change(playing))
+        }
+    }
+
+    override fun onMetadata(data: ByteArray) {
+        val track = Dmap.parseTrack(data)
+        if (track == null) {
+            EventLog.w("track metadata could not be read (${data.size} bytes)")
+            return
+        }
+        EventLog.i("now playing: ${listOfNotNull(track.title, track.artist, track.album).joinToString(" · ")}")
+        val now = now()
+        updateNowPlaying { current ->
+            val newTrack = current.title != null &&
+                (track.title != current.title || track.album != current.album || track.artist != current.artist)
+            val newAlbum = (track.album ?: track.title) != (current.album ?: current.title)
+            // Cover art is sent separately and may come just before or just
+            // after the metadata; a picture older than that belongs to the
+            // previous album.
+            val keepCover = !newAlbum || now - coverArtAtMs < COVER_ART_GRACE_MS
+            // A new track starts from the beginning, unless progress for it has just arrived.
+            val restart = newTrack && now - progressAtMs > PROGRESS_GRACE_MS
+            current.copy(
+                title = track.title,
+                artist = track.artist,
+                album = track.album,
+                coverArt = if (keepCover) current.coverArt else null,
+                positionMs = if (restart) 0 else current.positionMs,
+                positionAtMs = if (restart) now else current.positionAtMs,
+                durationMs = when {
+                    restart -> track.durationMs
+                    current.durationMs == 0L -> track.durationMs
+                    else -> current.durationMs
+                },
+            )
+        }
+    }
+
+    override fun onCoverArt(data: ByteArray) {
+        coverArtAtMs = now()
+        val art = CoverArt(data)
+        updateNowPlaying { it.copy(coverArt = art) }
+    }
+
+    override fun onProgress(start: Long, current: Long, end: Long) {
+        val now = now()
+        progressAtMs = now
+        val positionMs = Progress.positionMs(start, current)
+        val durationMs = Progress.durationMs(start, end)
+        updateNowPlaying {
+            it.copy(
+                positionMs = positionMs,
+                positionAtMs = now,
+                durationMs = if (durationMs > 0) durationMs else it.durationMs,
+            )
+        }
+    }
 
     override fun onRemoteControlId(dacpId: String, activeRemote: String) = Unit
 
@@ -622,7 +725,7 @@ class ServerController(
         val bitsPerSecond = byteRate.update(bytes, now) * 8
         _state.update {
             // the session may have ended since the check above
-            if (it.phase != Phase.CONNECTED && it.phase != Phase.MIRRORING) return@update it
+            if (!inSession(it.phase)) return@update it
             it.copy(
                 stream = it.stream.copy(
                     videoFrames = received,
@@ -666,6 +769,12 @@ class ServerController(
 
         /** How long a PIN stays after the sender closed its last connection. */
         const val PIN_GRACE_MS = 5_000L
+
+        /** How close cover art must come to a new album's metadata to count as its picture. */
+        const val COVER_ART_GRACE_MS = 3_000L
+
+        /** Progress this recent already belongs to the new track. */
+        const val PROGRESS_GRACE_MS = 2_000L
 
         /** UxPlay's debug level dumps every packet, which floods the log and costs CPU. */
         const val NATIVE_DEBUG_LOG = false

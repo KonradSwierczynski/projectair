@@ -174,6 +174,11 @@ private fun StatusCard(state: ServerState) {
             stringResource(R.string.status_mirroring),
             state.client?.name ?: stringResource(R.string.status_mirroring_detail),
         )
+        Phase.MUSIC -> Triple(
+            Palette.Brand,
+            stringResource(R.string.status_music),
+            state.client?.name ?: stringResource(R.string.status_music_detail),
+        )
         Phase.ERROR -> Triple(
             Palette.Bad,
             stringResource(R.string.status_error),

@@ -13,6 +13,8 @@
     <string name="status_connected_detail">Er is een apparaat verbonden</string>
     <string name="status_mirroring">Synchrone weergave</string>
     <string name="status_mirroring_detail">Er wordt een scherm ontvangen</string>
+    <string name="status_music">Audio afspelen</string>
+    <string name="status_music_detail">Een apparaat speelt alleen geluid af</string>
     <string name="status_error">Probleem</string>
     <string name="status_error_detail">Er is iets misgegaan</string>
     <string name="detail_name">Naam</string>

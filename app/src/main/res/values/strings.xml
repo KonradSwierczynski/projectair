@@ -18,6 +18,8 @@
     <string name="status_connected_detail">A device is connected</string>
     <string name="status_mirroring">Mirroring</string>
     <string name="status_mirroring_detail">Receiving a screen</string>
+    <string name="status_music">Playing audio</string>
+    <string name="status_music_detail">A device plays sound only</string>
     <string name="status_error">Problem</string>
     <string name="status_error_detail">Something went wrong</string>
 

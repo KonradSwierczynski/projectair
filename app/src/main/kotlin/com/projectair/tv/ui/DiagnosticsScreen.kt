@@ -310,6 +310,7 @@ private fun phaseTitle(phase: Phase): Int = when (phase) {
     Phase.READY -> R.string.status_ready
     Phase.CONNECTED -> R.string.status_connected
     Phase.MIRRORING -> R.string.status_mirroring
+    Phase.MUSIC -> R.string.status_music
     Phase.ERROR -> R.string.status_error
 }
 

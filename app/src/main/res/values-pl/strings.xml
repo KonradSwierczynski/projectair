@@ -13,6 +13,8 @@
     <string name="status_connected_detail">Urządzenie jest połączone</string>
     <string name="status_mirroring">Klonowanie ekranu</string>
     <string name="status_mirroring_detail">Odbieranie obrazu ekranu</string>
+    <string name="status_music">Odtwarzanie dźwięku</string>
+    <string name="status_music_detail">Urządzenie odtwarza sam dźwięk</string>
     <string name="status_error">Problem</string>
     <string name="status_error_detail">Coś poszło nie tak</string>
     <string name="detail_name">Nazwa</string>
