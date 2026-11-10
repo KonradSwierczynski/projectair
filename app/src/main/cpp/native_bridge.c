@@ -94,7 +94,8 @@ JNI_OnLoad(JavaVM *vm, void *reserved)
 JNIEXPORT jlong JNICALL
 Java_com_projectair_tv_core_NativeBridge_nativeCreate(JNIEnv *env, jobject thiz, jobject events,
                                                       jbyteArray hw_addr, jstring name, jstring key_file,
-                                                      jboolean nohold, jboolean debug_log)
+                                                      jboolean nohold, jboolean debug_log,
+                                                      jboolean require_pin)
 {
     (void) thiz;
     if (!events || !hw_addr || !name || !key_file ||
@@ -125,7 +126,9 @@ Java_com_projectair_tv_core_NativeBridge_nativeCreate(JNIEnv *env, jobject thiz,
 
     if (name_c && key_file_c) {
         int dnssd_error = 0;
-        server->dnssd = dnssd_init(name_c, (int) strlen(name_c), hw, HW_ADDR_LEN, &dnssd_error, 0);
+        /* pin_pw 1 = "onscreen PIN": the TXT records announce pw=true */
+        server->dnssd = dnssd_init(name_c, (int) strlen(name_c), hw, HW_ADDR_LEN, &dnssd_error,
+                                   require_pin ? 1 : 0);
         if (!server->dnssd) {
             LOGE("dnssd_init failed: %d", dnssd_error);
         } else if (!(server->raop = raop_init(&server->callbacks))) {
@@ -142,6 +145,11 @@ Java_com_projectair_tv_core_NativeBridge_nativeCreate(JNIEnv *env, jobject thiz,
             } else {
                 /* also hands our public key to the TXT records */
                 raop_set_dnssd(server->raop, server->dnssd);
+                if (require_pin) {
+                    /* as uxplay -pin: a value up to 9999 means a new random
+                       PIN for every pairing (a fixed one would be 10000 + PIN) */
+                    raop_set_plist(server->raop, "pin", 0);
+                }
                 ok = 1;
             }
         }

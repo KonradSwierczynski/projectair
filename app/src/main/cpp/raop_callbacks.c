@@ -140,6 +140,8 @@ raop_callbacks_init(callback_ctx_t *ctx, JNIEnv *env, jobject events)
     METHOD(on_connection_feedback, "onConnectionFeedback", "()V")
     METHOD(on_client_request, "onClientRequest", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z")
     METHOD(on_display_pin, "onDisplayPin", "(Ljava/lang/String;)V")
+    METHOD(on_register_client, "onRegisterClient", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V")
+    METHOD(on_check_register, "onCheckRegister", "(Ljava/lang/String;)Z")
     METHOD(on_mirror_running, "onMirrorRunning", "(Z)V")
     METHOD(on_video_codec, "onVideoCodec", "(Z)Z")
     METHOD(on_video_size, "onVideoSize", "(FFFF)V")
@@ -272,18 +274,45 @@ cb_display_pin(void *cls, char *pin)
     (*env)->DeleteLocalRef(env, jpin);
 }
 
-/* Client registration (PIN pairing) is not persisted yet: accept returning clients. */
+/*
+ * A client finished PIN pairing and was admitted: remember its public key so
+ * that check_register lets it in next time without a PIN. Only called when
+ * the session paired with a PIN.
+ */
 static void
 cb_register_client(void *cls, const char *device_id, const char *pk_str, const char *name)
 {
-    (void) cls; (void) device_id; (void) pk_str; (void) name;
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events || !device_id || !pk_str) return;
+    jstring jdevice = new_string(env, device_id);
+    jstring jpk = new_string(env, pk_str);
+    jstring jname = new_string(env, name);
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_register_client, jdevice, jpk, jname);
+    clear_exception(env);
+    (*env)->DeleteLocalRef(env, jdevice);
+    (*env)->DeleteLocalRef(env, jpk);
+    (*env)->DeleteLocalRef(env, jname);
 }
 
+/*
+ * PIN mode only: whether a client with this public key paired before. false
+ * makes UxPlay ask the client to pair, which shows a new PIN.
+ */
 static bool
 cb_check_register(void *cls, const char *pk_str)
 {
-    (void) cls; (void) pk_str;
-    return true;
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events || !pk_str) return false;
+    jstring jpk = new_string(env, pk_str);
+    jboolean result = (*env)->CallBooleanMethod(env, ctx->events, ctx->on_check_register, jpk);
+    if ((*env)->ExceptionCheck(env)) {
+        clear_exception(env);
+        result = JNI_FALSE;
+    }
+    (*env)->DeleteLocalRef(env, jpk);
+    return result == JNI_TRUE;
 }
 
 /* No password protection: len = 0 means "no password". */

@@ -32,6 +32,7 @@ class ServerConfigTest {
         assertEquals(1920, config.width)
         assertEquals(1080, config.height)
         assertEquals(30, config.maxFps)
+        assertEquals(false, config.requirePin)
     }
 
     @Test
@@ -41,5 +42,6 @@ class ServerConfigTest {
         assertNotEquals(base, base.copy(name = "B"))
         assertNotEquals(base, base.copy(width = 1280, height = 720))
         assertNotEquals(base, base.copy(maxFps = 60))
+        assertNotEquals(base, base.copy(requirePin = true))
     }
 }

@@ -51,6 +51,9 @@ data class StreamInfo(
     val bitrateKbps: Long = 0,
 )
 
+/** A PIN shown on the projector for a device that is pairing. */
+data class PinPrompt(val pin: String, val shownAtMs: Long)
+
 /** Snapshot of the receiver, observed by the UI. */
 data class ServerState(
     val phase: Phase = Phase.OFF,
@@ -70,4 +73,6 @@ data class ServerState(
     val stream: StreamInfo = StreamInfo(),
     val error: String? = null,
     val startedAtMs: Long = 0,
+    /** Shown on top of every screen until the device has paired, given up, or the PIN timed out. */
+    val pin: PinPrompt? = null,
 )

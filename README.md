@@ -20,6 +20,8 @@ library in an Android TV app.
 - Lip-sync adjustment for speakers that play the sound late, also while watching
 - OK during mirroring shows the stream's details (frame rates, bitrate, dropped frames)
 - Diagnostics screen with device and decoder details and the recent log; saves a report file
+- Optional AirPlay code: a new device must enter a code shown on the projector once; devices
+  that paired are remembered
 - English, Polish, German, French, Spanish, Italian and Dutch: follows the system language, or
   choose one under Settings → Language (Android 13 and newer)
 
@@ -90,6 +92,7 @@ adb logcat -s ProjectAIR
 ```
 app/src/main/cpp/            native code
   third_party/               UxPlay, libplist, openssl-cmake (git submodules)
+  patches/                   fixes applied to a copy of UxPlay's lib/ at build time
   dnssd_android.c            builds the service records UxPlay normally registers itself
   raop_callbacks.c           UxPlay callbacks → Kotlin
   native_bridge.c            JNI entry points

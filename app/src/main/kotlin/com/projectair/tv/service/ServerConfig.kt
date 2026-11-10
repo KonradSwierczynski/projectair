@@ -10,6 +10,11 @@ data class ServerConfig(
     val width: Int = DEFAULT_WIDTH,
     val height: Int = DEFAULT_HEIGHT,
     val maxFps: Int = DEFAULT_MAX_FPS,
+    /**
+     * Devices must enter a code shown on the projector the first time they
+     * connect. Announced in the service records, hence part of the config.
+     */
+    val requirePin: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_WIDTH = 1920

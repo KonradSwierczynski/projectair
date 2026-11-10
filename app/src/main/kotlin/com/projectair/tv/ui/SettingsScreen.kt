@@ -52,6 +52,7 @@ fun SettingsScreen(
     onSetEnabled: (Boolean) -> Unit,
     onSetStartOnBoot: (Boolean) -> Unit,
     onSetAutoOpen: (Boolean) -> Unit,
+    onSetRequirePin: (Boolean) -> Unit,
     onChooseLanguage: () -> Unit,
     onOpenPicture: () -> Unit,
     onOpenDiagnostics: () -> Unit,
@@ -61,6 +62,7 @@ fun SettingsScreen(
     val enabled by settings.airPlayEnabled.collectAsStateWithLifecycle(initialValue = true)
     val startOnBoot by settings.startOnBoot.collectAsStateWithLifecycle(initialValue = true)
     val autoOpen by settings.autoOpen.collectAsStateWithLifecycle(initialValue = true)
+    val requirePin by settings.requirePin.collectAsStateWithLifecycle(initialValue = false)
     val resolution by settings.resolution.collectAsStateWithLifecycle(initialValue = VideoResolution.DEFAULT)
     val frameRate by settings.frameRate.collectAsStateWithLifecycle(initialValue = FrameRate.DEFAULT)
     val pictureFit by settings.pictureFit.collectAsStateWithLifecycle(initialValue = PictureFit.DEFAULT)
@@ -128,7 +130,23 @@ fun SettingsScreen(
             checked = autoOpen,
             onChange = onSetAutoOpen,
         )
-        if (autoOpen && !canAppearOnTop) {
+        SwitchRow(
+            title = stringResource(R.string.setting_pin),
+            description = stringResource(
+                when {
+                    // the server restarts with the new setting once the device has left
+                    state.restartPending && state.config != null && state.config.requirePin != requirePin ->
+                        R.string.picture_restart_pending
+                    !requirePin -> R.string.setting_pin_off
+                    canAppearOnTop -> R.string.setting_pin_on
+                    else -> R.string.setting_pin_needs_permission
+                },
+            ),
+            checked = requirePin,
+            onChange = onSetRequirePin,
+        )
+        // everything that has to come to the front by itself needs the permission
+        if ((autoOpen || requirePin) && !canAppearOnTop) {
             SettingRow(
                 title = stringResource(R.string.setting_overlay),
                 description = stringResource(R.string.setting_overlay_detail),

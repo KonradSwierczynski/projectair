@@ -129,4 +129,12 @@
     <string name="diag_perm_overlay">Superposition</string>
     <string name="diag_perm_notifications">Notifications</string>
     <string name="diag_allowed">Autorisé</string>
+
+    <string name="setting_pin">Exiger un code AirPlay</string>
+    <string name="setting_pin_off">Tout appareil Apple de ce réseau peut se connecter</string>
+    <string name="setting_pin_on">Un nouvel appareil doit saisir une fois un code affiché sur le projecteur</string>
+    <string name="setting_pin_needs_permission">Sans l’autorisation de s’afficher par-dessus les autres apps, les nouveaux appareils ne peuvent être jumelés que lorsque cette app est ouverte</string>
+    <string name="pin_title">Code AirPlay</string>
+    <string name="pin_detail">Saisissez ce code sur l’iPhone, l’iPad ou le Mac qui se connecte. Il n’est demandé qu’une fois par appareil.</string>
+    <string name="action_hide">Masquer</string>
 </resources>

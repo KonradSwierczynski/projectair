@@ -129,4 +129,12 @@
     <string name="diag_perm_overlay">Wyświetlanie na wierzchu</string>
     <string name="diag_perm_notifications">Powiadomienia</string>
     <string name="diag_allowed">Dozwolone</string>
+
+    <string name="setting_pin">Wymagaj kodu AirPlay</string>
+    <string name="setting_pin_off">Każde urządzenie Apple w tej sieci może się połączyć</string>
+    <string name="setting_pin_on">Nowe urządzenie musi raz wpisać kod wyświetlony na projektorze</string>
+    <string name="setting_pin_needs_permission">Bez zgody na wyświetlanie na wierzchu nowe urządzenia można sparować tylko przy otwartej aplikacji</string>
+    <string name="pin_title">Kod AirPlay</string>
+    <string name="pin_detail">Wpisz ten kod na iPhonie, iPadzie lub Macu, który się łączy. Każde urządzenie podaje go tylko raz.</string>
+    <string name="action_hide">Ukryj</string>
 </resources>

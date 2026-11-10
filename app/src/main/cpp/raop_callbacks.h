@@ -24,6 +24,8 @@ typedef struct {
     jmethodID on_connection_feedback;
     jmethodID on_client_request;
     jmethodID on_display_pin;
+    jmethodID on_register_client;
+    jmethodID on_check_register;
     jmethodID on_mirror_running;
     jmethodID on_video_codec;
     jmethodID on_video_size;

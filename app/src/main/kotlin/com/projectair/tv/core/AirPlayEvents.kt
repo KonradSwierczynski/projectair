@@ -28,6 +28,18 @@ interface AirPlayEvents {
     /** The client must enter this PIN (only when PIN pairing is enabled). */
     fun onDisplayPin(pin: String)
 
+    /**
+     * A client that has just paired with the PIN was admitted. [publicKey]
+     * (base64) is what [onCheckRegister] is asked about on its later visits.
+     */
+    fun onRegisterClient(deviceId: String, publicKey: String, name: String)
+
+    /**
+     * PIN mode only: whether a client with [publicKey] paired before. Return
+     * false to make it pair (a new PIN is shown).
+     */
+    fun onCheckRegister(publicKey: String): Boolean
+
     fun onMirrorRunning(running: Boolean)
 
     /** The client announces its video codec. Return false if it cannot be decoded. */

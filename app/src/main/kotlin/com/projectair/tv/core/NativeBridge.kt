@@ -17,7 +17,12 @@ object NativeBridge {
         System.loadLibrary("projectair")
     }
 
-    /** Returns a handle, or 0 on failure. [hwAddr] must be 6 bytes. */
+    /**
+     * Returns a handle, or 0 on failure. [hwAddr] must be 6 bytes. With
+     * [requirePin] new devices must pair by entering a PIN (see
+     * [AirPlayEvents.onDisplayPin]); [AirPlayEvents.onCheckRegister] lets
+     * devices that paired before skip it.
+     */
     external fun nativeCreate(
         events: AirPlayEvents,
         hwAddr: ByteArray,
@@ -25,6 +30,7 @@ object NativeBridge {
         keyFile: String,
         nohold: Boolean,
         debugLog: Boolean,
+        requirePin: Boolean,
     ): Long
 
     external fun nativeSetDisplay(handle: Long, width: Int, height: Int, refreshRate: Int, maxFps: Int)

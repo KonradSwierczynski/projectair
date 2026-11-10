@@ -57,6 +57,11 @@ class SettingsStore(private val context: Context) {
         .map { LipSync.clamp(it[LIP_SYNC_MS] ?: LipSync.DEFAULT) }
         .distinctUntilChanged()
 
+    /** Whether new devices must enter a PIN shown on the projector. Changing it restarts the server. */
+    val requirePin: Flow<Boolean> = context.dataStore.data
+        .map { it[REQUIRE_PIN] ?: false }
+        .distinctUntilChanged()
+
     suspend fun setDeviceName(name: String) {
         context.dataStore.edit { it[DEVICE_NAME] = name }
     }
@@ -83,6 +88,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setPictureFit(fit: PictureFit) {
         context.dataStore.edit { it[PICTURE_FIT] = fit.name }
+    }
+
+    suspend fun setRequirePin(enabled: Boolean) {
+        context.dataStore.edit { it[REQUIRE_PIN] = enabled }
     }
 
     suspend fun setLipSyncMs(ms: Int) {
@@ -114,6 +123,7 @@ class SettingsStore(private val context: Context) {
         private val FRAME_RATE = intPreferencesKey("frame_rate")
         private val PICTURE_FIT = stringPreferencesKey("picture_fit")
         private val LIP_SYNC_MS = intPreferencesKey("lip_sync_ms")
+        private val REQUIRE_PIN = booleanPreferencesKey("require_pin")
 
         /** Trims [name] and cuts it to the advertised length limit without splitting a character. */
         fun sanitizeDeviceName(name: String): String {

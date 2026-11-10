@@ -9,6 +9,7 @@ import com.projectair.tv.R
 import com.projectair.tv.core.AirPlayEvents
 import com.projectair.tv.core.NativeBridge
 import com.projectair.tv.data.Identity
+import com.projectair.tv.data.KnownDevices
 import com.projectair.tv.data.LipSync
 import com.projectair.tv.diagnostics.EventLog
 import com.projectair.tv.discovery.MdnsService
@@ -33,8 +34,16 @@ import kotlinx.coroutines.flow.update
  *
  * All native calls run on one dedicated thread; the event callbacks arrive on
  * UxPlay's threads and only touch thread-safe state.
+ *
+ * [canShowPrompt] says whether a PIN (or a question) put into the state would
+ * actually reach the screen: the app is showing, or may come to the front.
  */
-class ServerController(context: Context, private val identity: Identity) : AirPlayEvents {
+class ServerController(
+    context: Context,
+    private val identity: Identity,
+    private val knownDevices: KnownDevices,
+    private val canShowPrompt: () -> Boolean,
+) : AirPlayEvents {
     private val appContext = context.applicationContext
     private val executor = Executors.newSingleThreadExecutor { Thread(it, "airplay-server") }
     private val advertiser = NsdAdvertiser(appContext)
@@ -68,11 +77,13 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     @Volatile
     private var resetRates = false
 
+    /** Stream statistics and prompt timeouts; never touches native code. */
+    private val timers = Executors.newSingleThreadScheduledExecutor { Thread(it, "server-timers").apply { isDaemon = true } }
+
     init {
         // A timer rather than the packet callbacks: a sender showing a still
         // screen sends almost nothing, and the rates must still drop to zero.
-        Executors.newSingleThreadScheduledExecutor { Thread(it, "stream-stats").apply { isDaemon = true } }
-            .scheduleWithFixedDelay(::publishStreamStats, STATS_INTERVAL_MS, STATS_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        timers.scheduleWithFixedDelay(::publishStreamStats, STATS_INTERVAL_MS, STATS_INTERVAL_MS, TimeUnit.MILLISECONDS)
     }
 
     /**
@@ -104,13 +115,20 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
      * The config for [name] and the given picture choices on this projector's
      * panel; a [width] or [height] of 0 means "automatic".
      */
-    fun configFor(name: String, width: Int = 0, height: Int = 0, maxFps: Int = ServerConfig.DEFAULT_MAX_FPS): ServerConfig {
+    fun configFor(
+        name: String,
+        width: Int = 0,
+        height: Int = 0,
+        maxFps: Int = ServerConfig.DEFAULT_MAX_FPS,
+        requirePin: Boolean = false,
+    ): ServerConfig {
         val (autoWidth, autoHeight) = autoSize()
         return ServerConfig(
             name = name,
             width = if (width > 0 && height > 0) width else autoWidth,
             height = if (width > 0 && height > 0) height else autoHeight,
             maxFps = maxFps,
+            requirePin = requirePin,
         )
     }
 
@@ -201,6 +219,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
                 identity.keyFile.absolutePath,
                 true,
                 NATIVE_DEBUG_LOG,
+                config.requirePin,
             )
         } catch (e: UnsatisfiedLinkError) {
             EventLog.e("native library could not be loaded", e)
@@ -225,7 +244,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         runningConfig = config
         _state.update { it.copy(port = port, startedAtMs = System.currentTimeMillis(), config = config) }
         EventLog.i("server \"$deviceName\" listening on port $port (${config.width}x${config.height}, " +
-            "up to ${config.maxFps} fps, panel ${refreshRate} Hz)")
+            "up to ${config.maxFps} fps, panel ${refreshRate} Hz${if (config.requirePin) ", PIN required" else ""})")
 
         val raopName = NativeBridge.nativeGetRaopServiceName(newHandle)
             ?: (identity.deviceId.replace(":", "") + "@" + deviceName)
@@ -314,6 +333,12 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         if (openConnections.decrementAndGet() <= 0) {
             openConnections.set(0)
             endSession()
+            // The sender may reconnect between showing the PIN dialog and
+            // sending the PIN, so give it a moment before hiding the PIN.
+            val pin = _state.value.pin ?: return
+            timers.schedule({
+                if (openConnections.get() == 0L) clearPin(pin)
+            }, PIN_GRACE_MS, TimeUnit.MILLISECONDS)
         }
     }
 
@@ -326,6 +351,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
             }
             openConnections.set(0)
             endSession()
+            _state.update { it.copy(pin = null) }
         }
     }
 
@@ -333,6 +359,9 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
 
     override fun onClientRequest(deviceId: String, model: String, name: String): Boolean {
         EventLog.i("session request from \"$name\" ($model, $deviceId)")
+        knownDevices.seen(deviceId, name, model)
+        // a request after the PIN was shown means pairing is over
+        _state.update { it.copy(pin = null) }
         videoFrames.set(0)
         videoBytes.set(0)
         audioFrames.set(0)
@@ -348,7 +377,40 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     }
 
     override fun onDisplayPin(pin: String) {
-        EventLog.i("PIN requested (PIN pairing is not enabled yet)")
+        if (!canShowPrompt()) {
+            // Nobody could read the PIN: end the attempt instead of leaving
+            // the sender waiting for a code that never appears.
+            EventLog.w("a device wants to pair, but the PIN cannot be shown: " +
+                "the app may not appear on top of other apps")
+            executor.execute {
+                if (handle != 0L && !sessionActive()) {
+                    NativeBridge.nativeResetConnections(handle)
+                    openConnections.set(0)
+                }
+            }
+            return
+        }
+        EventLog.i("showing the PIN for a device that pairs")
+        val prompt = PinPrompt(pin, System.currentTimeMillis())
+        _state.update { it.copy(pin = prompt) }
+        timers.schedule({ clearPin(prompt) }, PIN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+    }
+
+    /** Hides [prompt] if it is still the one showing. */
+    private fun clearPin(prompt: PinPrompt) {
+        _state.update { if (it.pin === prompt) it.copy(pin = null) else it }
+    }
+
+    override fun onRegisterClient(deviceId: String, publicKey: String, name: String) {
+        EventLog.i("\"$name\" ($deviceId) paired with the PIN")
+        knownDevices.paired(deviceId, publicKey, name)
+        _state.update { it.copy(pin = null) }
+    }
+
+    override fun onCheckRegister(publicKey: String): Boolean {
+        val paired = knownDevices.isPaired(publicKey)
+        EventLog.i(if (paired) "a device that paired before is back" else "an unknown device must pair with a PIN")
+        return paired
     }
 
     override fun onMirrorRunning(running: Boolean) {
@@ -488,6 +550,12 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     private companion object {
         const val PREFERRED_PORT = 7000
         const val STATS_INTERVAL_MS = 1000L
+
+        /** How long a PIN stays on screen; the sender's dialog waits for as long as its user does. */
+        const val PIN_TIMEOUT_MS = 120_000L
+
+        /** How long a PIN stays after the sender closed its last connection. */
+        const val PIN_GRACE_MS = 5_000L
 
         /** UxPlay's debug level dumps every packet, which floods the log and costs CPU. */
         const val NATIVE_DEBUG_LOG = false

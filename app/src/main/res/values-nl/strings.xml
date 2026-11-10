@@ -129,4 +129,12 @@
     <string name="diag_perm_overlay">Boven andere apps</string>
     <string name="diag_perm_notifications">Meldingen</string>
     <string name="diag_allowed">Toegestaan</string>
+
+    <string name="setting_pin">AirPlay-code vereisen</string>
+    <string name="setting_pin_off">Elk Apple-apparaat op dit netwerk kan verbinding maken</string>
+    <string name="setting_pin_on">Een nieuw apparaat moet één keer een code invoeren die op de projector verschijnt</string>
+    <string name="setting_pin_needs_permission">Zonder toestemming om boven andere apps te verschijnen, kunnen nieuwe apparaten alleen koppelen terwijl deze app open is</string>
+    <string name="pin_title">AirPlay-code</string>
+    <string name="pin_detail">Voer deze code in op de iPhone, iPad of Mac die verbinding maakt. Er wordt per apparaat maar één keer om gevraagd.</string>
+    <string name="action_hide">Verberg</string>
 </resources>

@@ -129,4 +129,12 @@
     <string name="diag_perm_overlay">Sopra altre app</string>
     <string name="diag_perm_notifications">Notifiche</string>
     <string name="diag_allowed">Consentito</string>
+
+    <string name="setting_pin">Richiedi codice AirPlay</string>
+    <string name="setting_pin_off">Qualsiasi dispositivo Apple su questa rete può connettersi</string>
+    <string name="setting_pin_on">Un nuovo dispositivo deve inserire una volta un codice mostrato sul proiettore</string>
+    <string name="setting_pin_needs_permission">Senza il permesso di apparire sopra le altre app, i nuovi dispositivi possono essere abbinati solo mentre questa app è aperta</string>
+    <string name="pin_title">Codice AirPlay</string>
+    <string name="pin_detail">Inserisci questo codice sull’iPhone, iPad o Mac che si sta connettendo. Viene chiesto una sola volta per dispositivo.</string>
+    <string name="action_hide">Nascondi</string>
 </resources>

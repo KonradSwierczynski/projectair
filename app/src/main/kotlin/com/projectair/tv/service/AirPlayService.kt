@@ -39,8 +39,9 @@ class AirPlayService : LifecycleService() {
                 app.settings.deviceName.map { SettingsStore.sanitizeDeviceName(it) },
                 app.settings.resolution,
                 app.settings.frameRate,
-            ) { name, resolution, fps ->
-                app.controller.configFor(name, resolution.width, resolution.height, fps)
+                app.settings.requirePin,
+            ) { name, resolution, fps, requirePin ->
+                app.controller.configFor(name, resolution.width, resolution.height, fps, requirePin)
             }
                 .distinctUntilChanged()
                 .collect { config -> app.controller.start(config) }
@@ -54,18 +55,31 @@ class AirPlayService : LifecycleService() {
                 .distinctUntilChanged()
                 .collect { phase ->
                     if (phase == Phase.MIRRORING && !app.uiVisible && app.settings.autoOpen.first()) {
-                        openMirrorScreen()
+                        bringAppToFront("mirroring started")
                     }
+                }
+        }
+        // A PIN must be seen to be of any use, whatever "open when mirroring
+        // starts" says.
+        lifecycleScope.launch {
+            app.controller.state
+                .map { it.pin != null }
+                .distinctUntilChanged()
+                .collect { showing ->
+                    if (showing && !app.uiVisible) bringAppToFront("a device wants to pair")
                 }
         }
     }
 
-    /** Brings the app to the front for a mirroring session that started while it was not showing. */
-    private fun openMirrorScreen() {
+    /**
+     * Brings the app to the front for something that happened while it was
+     * not showing; it steps back by itself afterwards (see MainActivity).
+     */
+    private fun bringAppToFront(reason: String) {
         // Android only lets a background service open a screen for apps that
         // may appear on top of others.
         if (!Settings.canDrawOverlays(this)) {
-            EventLog.w("mirroring started, but the app may not appear on top of other apps")
+            EventLog.w("$reason, but the app may not appear on top of other apps")
             return
         }
         val intent = Intent(this, MainActivity::class.java)
@@ -74,7 +88,7 @@ class AirPlayService : LifecycleService() {
         try {
             startActivity(intent)
         } catch (e: RuntimeException) {
-            EventLog.e("could not open the mirroring screen", e)
+            EventLog.e("could not bring the app to the front ($reason)", e)
         }
     }
 

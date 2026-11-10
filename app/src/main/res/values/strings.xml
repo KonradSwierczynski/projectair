@@ -178,4 +178,13 @@
     <string name="diag_perm_overlay">Appear on top</string>
     <string name="diag_perm_notifications">Notifications</string>
     <string name="diag_allowed">Allowed</string>
+
+    <!-- PIN protection. "AirPlay code" is Apple's name for the code an iPhone asks for; use Apple's wording in each language. -->
+    <string name="setting_pin">Require an AirPlay code</string>
+    <string name="setting_pin_off">Any Apple device on this network can connect</string>
+    <string name="setting_pin_on">A new device must enter a code shown on the projector, once</string>
+    <string name="setting_pin_needs_permission">Without permission to appear on top, new devices can only pair while this app is open</string>
+    <string name="pin_title">AirPlay code</string>
+    <string name="pin_detail">Enter this code on the iPhone, iPad or Mac that is connecting. Each device is asked only once.</string>
+    <string name="action_hide">Hide</string>
 </resources>

@@ -19,6 +19,9 @@ import com.projectair.tv.data.PictureFit
 import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.service.AirPlayService
 import com.projectair.tv.service.Phase
+import com.projectair.tv.service.PinPrompt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -28,12 +31,19 @@ class MainActivity : ComponentActivity() {
 
     private enum class Screen { HOME, SETTINGS, NAME_EDITOR, LANGUAGE, PICTURE, DIAGNOSTICS }
 
-    /** True while the app is on screen only because a device started mirroring. */
+    /**
+     * True while the app is on screen only because a device started mirroring
+     * or something had to be shown (a PIN); it steps back when that is over.
+     */
     private var autoOpened = false
+
+    /** Whether mirroring has started since the app came to the front by itself. */
+    private var mirroredSinceOpened = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         autoOpened = intent?.getBooleanExtra(EXTRA_AUTO_OPENED, false) == true
+        mirroredSinceOpened = false
 
         // Opening the app brings the receiver up if it is switched on.
         lifecycleScope.launch {
@@ -42,17 +52,23 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // An app that opened itself for mirroring steps back when mirroring ends.
+        // An app that opened itself steps back when mirroring has ended and
+        // nothing is waiting to be seen.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.controller.state
-                    .map { it.phase }
+                    .map { it.phase to (it.pin != null) }
                     .distinctUntilChanged()
-                    .collect { phase ->
-                        if (autoOpened && phase != Phase.MIRRORING) {
-                            autoOpened = false
-                            moveTaskToBack(true)
-                        }
+                    .collectLatest { (phase, prompting) ->
+                        if (!autoOpened) return@collectLatest
+                        if (phase == Phase.MIRRORING) mirroredSinceOpened = true
+                        if (prompting || phase == Phase.MIRRORING) return@collectLatest
+                        // A device that has just paired usually starts mirroring
+                        // a moment later; stepping back in between would flicker.
+                        if (phase == Phase.CONNECTED && !mirroredSinceOpened) delay(SETTLE_MS)
+                        autoOpened = false
+                        mirroredSinceOpened = false
+                        moveTaskToBack(true)
                     }
             }
         }
@@ -83,6 +99,9 @@ class MainActivity : ComponentActivity() {
                         },
                         onSetAutoOpen = { enabled ->
                             lifecycleScope.launch { app.settings.setAutoOpen(enabled) }
+                        },
+                        onSetRequirePin = { enabled ->
+                            lifecycleScope.launch { app.settings.setRequirePin(enabled) }
                         },
                         onChooseLanguage = { screen = Screen.LANGUAGE },
                         onOpenPicture = { screen = Screen.PICTURE },
@@ -135,6 +154,13 @@ class MainActivity : ComponentActivity() {
                         onOpenSettings = { screen = Screen.SETTINGS },
                     )
                 }
+
+                // on top of whichever screen is showing
+                var hiddenPin by remember { mutableStateOf<PinPrompt?>(null) }
+                val pin = state.pin
+                if (pin != null && pin != hiddenPin) {
+                    PinDialog(prompt = pin, onHide = { hiddenPin = pin })
+                }
             }
         }
     }
@@ -143,6 +169,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         // Opened from the launcher while already running: the user is in charge now.
         autoOpened = intent.getBooleanExtra(EXTRA_AUTO_OPENED, false)
+        mirroredSinceOpened = false
     }
 
     override fun onStart() {
@@ -169,5 +196,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Set by the service when it opens the app for an incoming mirroring session. */
         const val EXTRA_AUTO_OPENED = "auto_opened"
+
+        /** How long the app waits for mirroring to start after a device was let in. */
+        private const val SETTLE_MS = 5_000L
     }
 }
