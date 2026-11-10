@@ -34,10 +34,15 @@ data class StreamInfo(
     val videoCodec: String? = null,
     val width: Int = 0,
     val height: Int = 0,
+    /** Video packets received from the sender. */
     val videoFrames: Long = 0,
     val videoBytes: Long = 0,
+    /** Frames decoded and shown. */
+    val framesRendered: Long = 0,
+    val videoPacketsDropped: Long = 0,
     val audioCodec: String? = null,
     val audioFrames: Long = 0,
+    val audioFramesDropped: Long = 0,
 )
 
 /** Snapshot of the receiver, observed by the UI. */

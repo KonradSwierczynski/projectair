@@ -5,12 +5,14 @@ import android.hardware.display.DisplayManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.Display
-import com.projectair.tv.BuildConfig
+import android.view.Surface
 import com.projectair.tv.core.AirPlayEvents
 import com.projectair.tv.core.NativeBridge
 import com.projectair.tv.data.Identity
 import com.projectair.tv.discovery.MdnsService
 import com.projectair.tv.discovery.NsdAdvertiser
+import com.projectair.tv.media.AudioPlayer
+import com.projectair.tv.media.VideoDecoder
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
@@ -33,6 +35,11 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
 
     private val _state = MutableStateFlow(ServerState())
     val state: StateFlow<ServerState> = _state.asStateFlow()
+
+    private val videoDecoder = VideoDecoder { width, height ->
+        _state.update { it.copy(stream = it.stream.copy(width = width, height = height)) }
+    }
+    private val audioPlayer = AudioPlayer()
 
     // Only touched on the executor thread.
     private var handle = 0L
@@ -60,6 +67,14 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         executor.execute { stopOnThread() }
     }
 
+    /**
+     * Attaches the surface the mirrored picture is drawn on, or detaches it
+     * with null. Safe to call from SurfaceHolder callbacks.
+     */
+    fun setVideoSurface(surface: Surface?) {
+        videoDecoder.setSurface(surface)
+    }
+
     private fun startOnThread(deviceName: String) {
         val myGeneration = ++generation
         _state.value = ServerState(
@@ -75,7 +90,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
                 deviceName,
                 identity.keyFile.absolutePath,
                 true,
-                BuildConfig.DEBUG,
+                NATIVE_DEBUG_LOG,
             )
         } catch (e: UnsatisfiedLinkError) {
             Log.e(TAG, "native library could not be loaded", e)
@@ -138,6 +153,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
             handle = 0L
             Log.i(TAG, "server stopped")
         }
+        stopMedia()
         runningName = null
         _state.update { ServerState(phase = Phase.OFF, deviceName = it.deviceName, deviceId = identity.deviceId) }
     }
@@ -168,7 +184,13 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         return DisplayMode(width, height, refreshRate)
     }
 
+    private fun stopMedia() {
+        videoDecoder.stop()
+        audioPlayer.stop()
+    }
+
     private fun endSession() {
+        stopMedia()
         _state.update {
             if (it.phase == Phase.CONNECTED || it.phase == Phase.MIRRORING) {
                 it.copy(phase = Phase.READY, client = null, stream = StreamInfo())
@@ -227,6 +249,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     }
 
     override fun onMirrorRunning(running: Boolean) {
+        if (!running) videoDecoder.stop()
         _state.update {
             when {
                 it.phase == Phase.OFF || it.phase == Phase.ERROR -> it
@@ -244,19 +267,28 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     }
 
     override fun onVideoSize(sourceWidth: Float, sourceHeight: Float, width: Float, height: Float) {
-        _state.update {
-            it.copy(stream = it.stream.copy(width = sourceWidth.roundToInt(), height = sourceHeight.roundToInt()))
+        // The decoder reports the real picture size once it has decoded a
+        // frame; until then this is the best guess for the layout.
+        val w = (if (width > 0) width else sourceWidth).roundToInt()
+        val h = (if (height > 0) height else sourceHeight).roundToInt()
+        Log.i(TAG, "sender video size ${w}x$h (source ${sourceWidth.roundToInt()}x${sourceHeight.roundToInt()})")
+        videoDecoder.setSizeHint(w, h)
+        if (w > 0 && h > 0) {
+            _state.update { it.copy(stream = it.stream.copy(width = w, height = h)) }
         }
     }
 
     override fun onVideoData(data: ByteArray, ntpTimeNs: Long, h265: Boolean) {
-        // Decoding arrives with the mirroring milestone; for now only count.
         videoFrames.incrementAndGet()
         videoBytes.addAndGet(data.size.toLong())
+        if (!h265) videoDecoder.submit(data, ntpTimeNs)
         publishStreamStats()
     }
 
-    override fun onVideoReset(type: Int) = Unit
+    override fun onVideoReset(type: Int) {
+        Log.i(TAG, "video reset (type $type)")
+        videoDecoder.stop()
+    }
 
     override fun onVideoPause() = Unit
 
@@ -276,14 +308,21 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
 
     override fun onAudioData(data: ByteArray, ct: Int, ntpTimeNs: Long, sequence: Int) {
         audioFrames.incrementAndGet()
+        audioPlayer.submit(data, ct)
         publishStreamStats()
     }
 
-    override fun onAudioFlush() = Unit
+    override fun onAudioFlush() {
+        audioPlayer.flush()
+    }
 
-    override fun onAudioVolume(db: Float) = Unit
+    override fun onAudioVolume(db: Float) {
+        audioPlayer.setVolumeDb(db)
+    }
 
-    override fun onAudioStop() = Unit
+    override fun onAudioStop() {
+        audioPlayer.stop()
+    }
 
     override fun onMetadata(data: ByteArray) = Unit
 
@@ -304,6 +343,9 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
                     videoFrames = videoFrames.get(),
                     videoBytes = videoBytes.get(),
                     audioFrames = audioFrames.get(),
+                    framesRendered = videoDecoder.framesRendered.get(),
+                    videoPacketsDropped = videoDecoder.packetsDropped.get(),
+                    audioFramesDropped = audioPlayer.framesDropped.get(),
                 ),
             )
         }
@@ -314,5 +356,8 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         const val PREFERRED_PORT = 7000
         const val MAX_FPS = 30
         const val STATS_INTERVAL_MS = 1000L
+
+        /** UxPlay's debug level dumps every packet, which floods the log and costs CPU. */
+        const val NATIVE_DEBUG_LOG = false
     }
 }

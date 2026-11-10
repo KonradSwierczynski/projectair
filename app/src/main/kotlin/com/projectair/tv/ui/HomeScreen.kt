@@ -34,18 +34,16 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.service.Phase
-import com.projectair.tv.service.ServerController
 import com.projectair.tv.service.ServerState
 import java.net.Inet4Address
 
 /** First screen: what the receiver is doing, and the switch that turns it on and off. */
 @Composable
 fun HomeScreen(
-    controller: ServerController,
+    state: ServerState,
     settings: SettingsStore,
     onSetEnabled: (Boolean) -> Unit,
 ) {
-    val state by controller.state.collectAsStateWithLifecycle()
     val enabled by settings.airPlayEnabled.collectAsStateWithLifecycle(initialValue = true)
     val context = LocalContext.current
     val ipAddress = remember(state.phase, state.port) { localIpv4Address(context) }
@@ -165,7 +163,8 @@ private fun streamSummary(state: ServerState): String {
     stream.videoCodec?.let { codec ->
         parts += if (stream.width > 0) "$codec ${stream.width}×${stream.height}" else codec
     }
-    if (stream.videoFrames > 0) parts += "${stream.videoFrames} video frames"
+    if (stream.framesRendered > 0) parts += "${stream.framesRendered} frames shown"
+    if (stream.videoPacketsDropped > 0) parts += "${stream.videoPacketsDropped} dropped"
     stream.audioCodec?.let { parts += it }
     return parts.joinToString("  ·  ")
 }

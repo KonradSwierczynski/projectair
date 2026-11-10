@@ -11,11 +11,12 @@ library in an Android TV app.
 | Milestone | State |
 |---|---|
 | M0 – toolchain, project scaffold | done |
-| M1 – native core, projector visible on Apple devices | built, not yet tested on the projector |
-| M2 – mirroring with sound | not started |
+| M1 – native core, projector visible on Apple devices | done, verified on the projector |
+| M2 – mirroring with sound | picture and sound confirmed from an iPhone; rotation, reconnects and lip-sync not yet checked |
 | M3 – settings UI (device name, on/off, start on boot) | not started |
 
-Video and audio frames are received and counted but not decoded yet.
+Tested on an XGIMI MoGo 2 Pro (model XK10T, Android 14, 32-bit userspace, hardware decoder
+`OMX.MS.AVC.Decoder`).
 
 ## Limits
 

@@ -3,9 +3,12 @@ package com.projectair.tv.ui
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.projectair.tv.app
 import com.projectair.tv.service.AirPlayService
+import com.projectair.tv.service.Phase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -23,11 +26,16 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             ProjectAirTheme {
-                HomeScreen(
-                    controller = app.controller,
-                    settings = app.settings,
-                    onSetEnabled = { enabled -> setAirPlayEnabled(enabled) },
-                )
+                val state by app.controller.state.collectAsStateWithLifecycle()
+                if (state.phase == Phase.MIRRORING) {
+                    MirrorScreen(controller = app.controller, state = state)
+                } else {
+                    HomeScreen(
+                        state = state,
+                        settings = app.settings,
+                        onSetEnabled = { enabled -> setAirPlayEnabled(enabled) },
+                    )
+                }
             }
         }
     }
