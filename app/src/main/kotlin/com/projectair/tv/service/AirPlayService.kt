@@ -46,6 +46,9 @@ class AirPlayService : LifecycleService() {
                 .collect { config -> app.controller.start(config) }
         }
         lifecycleScope.launch {
+            app.settings.lipSyncMs.collect { ms -> app.controller.setLipSync(ms) }
+        }
+        lifecycleScope.launch {
             app.controller.state
                 .map { it.phase }
                 .distinctUntilChanged()

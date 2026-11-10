@@ -52,6 +52,11 @@ class SettingsStore(private val context: Context) {
         .map { PictureFit.parse(it[PICTURE_FIT]) }
         .distinctUntilChanged()
 
+    /** Lip-sync shift in milliseconds, see [LipSync]; applies immediately. */
+    val lipSyncMs: Flow<Int> = context.dataStore.data
+        .map { LipSync.clamp(it[LIP_SYNC_MS] ?: LipSync.DEFAULT) }
+        .distinctUntilChanged()
+
     suspend fun setDeviceName(name: String) {
         context.dataStore.edit { it[DEVICE_NAME] = name }
     }
@@ -80,6 +85,18 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[PICTURE_FIT] = fit.name }
     }
 
+    suspend fun setLipSyncMs(ms: Int) {
+        context.dataStore.edit { it[LIP_SYNC_MS] = LipSync.clamp(ms) }
+    }
+
+    /**
+     * Changes the lip-sync shift by [deltaMs]. Read and write happen in one
+     * transaction, so quick key presses add up instead of overwriting each other.
+     */
+    suspend fun adjustLipSyncMs(deltaMs: Int) {
+        context.dataStore.edit { it[LIP_SYNC_MS] = LipSync.clamp((it[LIP_SYNC_MS] ?: LipSync.DEFAULT) + deltaMs) }
+    }
+
     companion object {
         const val DEFAULT_DEVICE_NAME = "ProjectAIR"
 
@@ -96,6 +113,7 @@ class SettingsStore(private val context: Context) {
         private val RESOLUTION = stringPreferencesKey("resolution")
         private val FRAME_RATE = intPreferencesKey("frame_rate")
         private val PICTURE_FIT = stringPreferencesKey("picture_fit")
+        private val LIP_SYNC_MS = intPreferencesKey("lip_sync_ms")
 
         /** Trims [name] and cuts it to the advertised length limit without splitting a character. */
         fun sanitizeDeviceName(name: String): String {

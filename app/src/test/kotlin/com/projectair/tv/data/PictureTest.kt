@@ -31,4 +31,25 @@ class PictureTest {
         assertEquals(1920 to 1080, VideoResolution.P1080.width to VideoResolution.P1080.height)
         assertEquals(1280 to 720, VideoResolution.P720.width to VideoResolution.P720.height)
     }
+
+    @Test
+    fun `no lip-sync shift delays nothing`() {
+        assertEquals(0, LipSync.videoDelayMs(0))
+        assertEquals(0, LipSync.audioDelayMs(0))
+    }
+
+    @Test
+    fun `a positive shift delays the picture, a negative one the sound`() {
+        assertEquals(150, LipSync.videoDelayMs(150))
+        assertEquals(0, LipSync.audioDelayMs(150))
+        assertEquals(0, LipSync.videoDelayMs(-75))
+        assertEquals(75, LipSync.audioDelayMs(-75))
+    }
+
+    @Test
+    fun `the shift is limited`() {
+        assertEquals(LipSync.MAX_MS, LipSync.clamp(5000))
+        assertEquals(-LipSync.MAX_MS, LipSync.clamp(-5000))
+        assertEquals(LipSync.MAX_MS, LipSync.videoDelayMs(5000))
+    }
 }

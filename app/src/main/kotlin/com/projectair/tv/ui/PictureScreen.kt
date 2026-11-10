@@ -15,6 +15,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -25,14 +31,16 @@ import androidx.tv.material3.RadioButton
 import androidx.tv.material3.Text
 import com.projectair.tv.R
 import com.projectair.tv.data.FrameRate
+import com.projectair.tv.data.LipSync
 import com.projectair.tv.data.PictureFit
 import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.data.VideoResolution
 import com.projectair.tv.service.ServerState
 
 /**
- * Resolution, frame rate and fit / fill. Every choice is a row; OK picks it
- * and the screen stays open so the next group can be changed too.
+ * Resolution, frame rate, fit / fill and lip sync. Every choice is a row; OK
+ * picks it and the screen stays open so the next group can be changed too.
+ * The lip-sync row is changed with left / right instead.
  */
 @Composable
 fun PictureScreen(
@@ -42,11 +50,14 @@ fun PictureScreen(
     onSetResolution: (VideoResolution) -> Unit,
     onSetFrameRate: (Int) -> Unit,
     onSetFit: (PictureFit) -> Unit,
+    onAdjustLipSync: (deltaMs: Int) -> Unit,
+    onResetLipSync: () -> Unit,
     onBack: () -> Unit,
 ) {
     val resolution by settings.resolution.collectAsStateWithLifecycle(initialValue = null)
     val frameRate by settings.frameRate.collectAsStateWithLifecycle(initialValue = null)
     val fit by settings.pictureFit.collectAsStateWithLifecycle(initialValue = null)
+    val lipSync by settings.lipSyncMs.collectAsStateWithLifecycle(initialValue = LipSync.DEFAULT)
 
     BackHandler(onBack = onBack)
 
@@ -118,12 +129,48 @@ fun PictureScreen(
                 onClick = { onSetFit(option) },
             )
         }
+
+        SectionHeader(title = stringResource(R.string.lip_sync), detail = stringResource(R.string.lip_sync_hint))
+        ListItem(
+            selected = false,
+            onClick = onResetLipSync,
+            modifier = Modifier
+                .fillMaxWidth()
+                .onPreviewKeyEvent { event ->
+                    val delta = lipSyncDelta(event) ?: return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) onAdjustLipSync(delta)
+                    true
+                },
+            headlineContent = { Text(lipSyncLabel(lipSync), style = MaterialTheme.typography.titleMedium) },
+            supportingContent = {
+                Text(stringResource(R.string.lip_sync_detail, LipSync.STEP_MS), style = MaterialTheme.typography.bodySmall)
+            },
+            trailingContent = { Text("◀  ▶", style = MaterialTheme.typography.titleMedium) },
+        )
     }
+}
+
+/**
+ * The lip-sync change a left / right key stands for, or null for other keys.
+ * Right moves the picture later, left the sound.
+ */
+internal fun lipSyncDelta(event: KeyEvent): Int? = when (event.key) {
+    Key.DirectionRight -> LipSync.STEP_MS
+    Key.DirectionLeft -> -LipSync.STEP_MS
+    else -> null
+}
+
+/** "No shift", "Picture 75 ms later" or "Sound 50 ms later". */
+@Composable
+internal fun lipSyncLabel(ms: Int): String = when {
+    ms > 0 -> stringResource(R.string.lip_sync_picture_later, ms)
+    ms < 0 -> stringResource(R.string.lip_sync_sound_later, -ms)
+    else -> stringResource(R.string.lip_sync_none)
 }
 
 /** A short summary of the picture settings for the settings list. */
 @Composable
-fun pictureSummary(resolution: VideoResolution, frameRate: Int, fit: PictureFit): String = listOf(
+fun pictureSummary(resolution: VideoResolution, frameRate: Int, fit: PictureFit, lipSyncMs: Int): String = listOfNotNull(
     stringResource(
         when (resolution) {
             VideoResolution.AUTO -> R.string.resolution_auto
@@ -133,6 +180,7 @@ fun pictureSummary(resolution: VideoResolution, frameRate: Int, fit: PictureFit)
     ),
     stringResource(R.string.frame_rate_short, frameRate),
     stringResource(if (fit == PictureFit.FIT) R.string.fit_fit else R.string.fit_fill),
+    if (lipSyncMs != 0) stringResource(R.string.lip_sync_short, lipSyncMs) else null,
 ).joinToString(" · ")
 
 @Composable

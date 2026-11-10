@@ -68,8 +68,8 @@
     <string name="error_engine">Nie udało się uruchomić silnika AirPlay.</string>
     <string name="error_listener">Nie udało się uruchomić nasłuchiwania AirPlay.</string>
     <string name="error_announce">Nie udało się ogłosić projektora w sieci (błąd %1$d).</string>
-    <string name="setting_picture">Obraz</string>
-    <string name="setting_picture_detail">Rozdzielczość, liczba klatek i dopasowanie obrazu do ekranu</string>
+    <string name="setting_picture">Obraz i dźwięk</string>
+    <string name="setting_picture_detail">Rozdzielczość, liczba klatek, dopasowanie obrazu i synchronizacja dźwięku</string>
     <string name="picture_resolution">Rozdzielczość</string>
     <string name="picture_resolution_detail">Projektor prosi o nią urządzenie przy połączeniu</string>
     <string name="resolution_auto">Automatyczna</string>
@@ -88,4 +88,10 @@
     <string name="fit_fit_detail">Cały obraz, w razie potrzeby z czarnymi pasami</string>
     <string name="fit_fill">Wypełnij</string>
     <string name="fit_fill_detail">Bez czarnych pasów; brzegi obrazu są obcinane</string>
+    <string name="lip_sync">Synchronizacja dźwięku</string>
+    <string name="lip_sync_hint">Gdy dźwięk się spóźnia, na przykład z głośnika Bluetooth, opóźnij obraz. Można to też zmienić podczas oglądania: naciśnij OK, potem ◀ ▶.</string>
+    <string name="lip_sync_detail">◀ ▶ przesuwa obraz względem dźwięku co %1$d ms · OK zeruje</string>
+    <string name="lip_sync_none">Bez przesunięcia</string>
+    <string name="lip_sync_picture_later">Obraz później o %1$d ms</string>
+    <string name="lip_sync_sound_later">Dźwięk później o %1$d ms</string>
 </resources>

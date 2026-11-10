@@ -37,6 +37,7 @@ import com.projectair.tv.R
 import com.projectair.tv.core.NativeBridge
 import com.projectair.tv.data.AppLanguage
 import com.projectair.tv.data.FrameRate
+import com.projectair.tv.data.LipSync
 import com.projectair.tv.data.PictureFit
 import com.projectair.tv.data.VideoResolution
 import com.projectair.tv.data.SettingsStore
@@ -62,6 +63,7 @@ fun SettingsScreen(
     val resolution by settings.resolution.collectAsStateWithLifecycle(initialValue = VideoResolution.DEFAULT)
     val frameRate by settings.frameRate.collectAsStateWithLifecycle(initialValue = FrameRate.DEFAULT)
     val pictureFit by settings.pictureFit.collectAsStateWithLifecycle(initialValue = PictureFit.DEFAULT)
+    val lipSync by settings.lipSyncMs.collectAsStateWithLifecycle(initialValue = LipSync.DEFAULT)
 
     val context = LocalContext.current
     // Re-checked whenever the screen comes back, e.g. from the system settings.
@@ -138,7 +140,7 @@ fun SettingsScreen(
             description = stringResource(
                 if (state.restartPending) R.string.picture_restart_pending else R.string.setting_picture_detail,
             ),
-            value = pictureSummary(resolution, frameRate, pictureFit),
+            value = pictureSummary(resolution, frameRate, pictureFit, lipSync),
             onClick = onOpenPicture,
         )
         if (AppLanguage.isChangeable) {

@@ -68,8 +68,8 @@
     <string name="error_engine">Impossibile avviare il motore AirPlay.</string>
     <string name="error_listener">Impossibile avviare l\'ascolto AirPlay.</string>
     <string name="error_announce">Impossibile annunciare il proiettore sulla rete (errore %1$d).</string>
-    <string name="setting_picture">Immagine</string>
-    <string name="setting_picture_detail">Risoluzione, fotogrammi al secondo e adattamento allo schermo</string>
+    <string name="setting_picture">Immagine e suono</string>
+    <string name="setting_picture_detail">Risoluzione, fotogrammi al secondo, dimensione dell\'immagine e sincronizzazione labiale</string>
     <string name="picture_resolution">Risoluzione</string>
     <string name="picture_resolution_detail">Richiesta al dispositivo quando si collega</string>
     <string name="resolution_auto">Automatica</string>
@@ -88,4 +88,10 @@
     <string name="fit_fit_detail">L\'immagine intera, con bande nere se necessario</string>
     <string name="fit_fill">Riempi</string>
     <string name="fit_fill_detail">Senza bande nere; i bordi dell\'immagine vengono tagliati</string>
+    <string name="lip_sync">Sincronizzazione labiale</string>
+    <string name="lip_sync_hint">Se il suono arriva in ritardo, ad esempio da un altoparlante Bluetooth, ritarda l\'immagine. Puoi regolarlo anche durante la visione: premi OK, poi ◀ ▶.</string>
+    <string name="lip_sync_detail">◀ ▶ sposta l\'immagine rispetto al suono a passi di %1$d ms · OK azzera</string>
+    <string name="lip_sync_none">Nessuno spostamento</string>
+    <string name="lip_sync_picture_later">Immagine in ritardo di %1$d ms</string>
+    <string name="lip_sync_sound_later">Suono in ritardo di %1$d ms</string>
 </resources>

@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.projectair.tv.app
+import com.projectair.tv.data.LipSync
 import com.projectair.tv.data.PictureFit
 import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.service.AirPlayService
@@ -92,6 +93,8 @@ class MainActivity : ComponentActivity() {
                         onSetResolution = { value -> lifecycleScope.launch { app.settings.setResolution(value) } },
                         onSetFrameRate = { value -> lifecycleScope.launch { app.settings.setFrameRate(value) } },
                         onSetFit = { value -> lifecycleScope.launch { app.settings.setPictureFit(value) } },
+                        onAdjustLipSync = { delta -> lifecycleScope.launch { app.settings.adjustLipSyncMs(delta) } },
+                        onResetLipSync = { lifecycleScope.launch { app.settings.setLipSyncMs(LipSync.DEFAULT) } },
                         onBack = { screen = Screen.SETTINGS },
                     )
 

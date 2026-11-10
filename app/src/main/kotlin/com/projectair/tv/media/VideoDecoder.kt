@@ -20,13 +20,16 @@ import java.util.concurrent.atomic.AtomicLong
  * sends a keyframe at the start of a stream and after a rotation: a decoder
  * that was torn down could not resume until then.
  *
+ * A [DelayLine] in front of the decoder can hold the picture back for
+ * lip-sync. It never drops a packet, for the same reason.
+ *
  * [submit] may be called from any thread; decoding runs on its own thread.
  */
 class VideoDecoder(
     /** Called on the decoder thread when the size of the decoded picture is known or changes. */
     private val onVideoSize: (width: Int, height: Int) -> Unit,
 ) {
-    private class Packet(val data: ByteArray, val ptsUs: Long)
+    private class Packet(val data: ByteArray, val ptsUs: Long, val arrivalNanos: Long)
 
     private val queue = LinkedBlockingDeque<Packet>(MAX_QUEUED_PACKETS)
 
@@ -41,6 +44,9 @@ class VideoDecoder(
 
     @Volatile
     private var running = false
+
+    /** Packets waiting out the lip-sync delay. Only the delay is set from other threads. */
+    private val delayLine = DelayLine<Packet>()
 
     // Only touched on the decoder thread.
     private var parameterSets: ByteArray? = null
@@ -63,10 +69,16 @@ class VideoDecoder(
         }
     }
 
+    /** Holds the picture back by [ms] (0 = show at once). Takes effect on packets already waiting. */
+    fun setDelayMs(ms: Int) {
+        delayLine.delayNanos = ms.coerceAtLeast(0) * 1_000_000L
+    }
+
     /** Queues one buffer of Annex-B NAL units. Starts the decoder thread on first use. */
     fun submit(data: ByteArray, ntpTimeNs: Long) {
         if (!running) start()
-        val packet = Packet(data, ntpTimeNs / 1000)
+        // the delay counts from arrival, not from when the decoder thread gets to it
+        val packet = Packet(data, ntpTimeNs / 1000, System.nanoTime())
         // A dropped packet corrupts the picture until the next keyframe, so
         // apply a little back-pressure on the network thread before giving up.
         if (!queue.offer(packet, OFFER_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
@@ -130,21 +142,38 @@ class VideoDecoder(
     private fun decodeLoop() {
         parameterSets = null
         waitingForKeyframe = true
+        delayLine.clear()
         try {
             while (running) {
-                val packet = try {
-                    queue.poll(POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                // wake up when the next held-back packet is due, or for new input
+                val waitNanos = delayLine.nanosUntilDue().coerceAtMost(POLL_TIMEOUT_NANOS)
+                val received = try {
+                    if (waitNanos > 0) queue.poll(waitNanos, TimeUnit.NANOSECONDS) else queue.poll()
                 } catch (e: InterruptedException) {
                     break
                 }
-                synchronized(codecLock) {
-                    if (packet != null) handlePacket(packet)
-                    drainOutputLocked()
+                if (received != null) {
+                    delayLine.add(received, received.arrivalNanos)
+                    while (true) {
+                        val next = queue.poll() ?: break
+                        delayLine.add(next, next.arrivalNanos)
+                    }
                 }
+                // Feed everything that is due, one packet per lock so that a
+                // surface change does not wait for a whole burst.
+                while (running) {
+                    val packet = delayLine.pollDue() ?: break
+                    synchronized(codecLock) {
+                        handlePacket(packet)
+                        drainOutputLocked()
+                    }
+                }
+                synchronized(codecLock) { drainOutputLocked() }
             }
         } catch (e: RuntimeException) {
             Log.e(TAG, "video decoder stopped unexpectedly", e)
         } finally {
+            delayLine.clear()
             synchronized(codecLock) { releaseCodecLocked() }
         }
     }
@@ -303,7 +332,7 @@ class VideoDecoder(
         const val MIME_H264 = "video/avc"
         const val MAX_QUEUED_PACKETS = 180
         const val OFFER_TIMEOUT_MS = 100L
-        const val POLL_TIMEOUT_MS = 10L
+        const val POLL_TIMEOUT_NANOS = 10_000_000L
         const val STOP_TIMEOUT_MS = 1000L
         const val INPUT_TIMEOUT_US = 10_000L
         const val MAX_FEED_ATTEMPTS = 50

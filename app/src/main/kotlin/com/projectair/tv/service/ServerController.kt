@@ -10,6 +10,7 @@ import com.projectair.tv.R
 import com.projectair.tv.core.AirPlayEvents
 import com.projectair.tv.core.NativeBridge
 import com.projectair.tv.data.Identity
+import com.projectair.tv.data.LipSync
 import com.projectair.tv.discovery.MdnsService
 import com.projectair.tv.discovery.NsdAdvertiser
 import com.projectair.tv.media.AudioPlayer
@@ -140,6 +141,12 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
                 startOnThread(config)
             }
         }
+    }
+
+    /** Applies a lip-sync shift (see [com.projectair.tv.data.LipSync]); safe from any thread, even mid-stream. */
+    fun setLipSync(ms: Int) {
+        videoDecoder.setDelayMs(LipSync.videoDelayMs(ms))
+        audioPlayer.setDelayMs(LipSync.audioDelayMs(ms))
     }
 
     /**

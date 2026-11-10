@@ -29,6 +29,25 @@ object FrameRate {
     fun parse(value: Int?): Int = value?.takeIf { it in supported } ?: DEFAULT
 }
 
+/**
+ * Lip-sync: one signed shift in milliseconds. Positive holds the picture back
+ * (for sound that arrives late, e.g. through a Bluetooth speaker), negative
+ * holds the sound back.
+ */
+object LipSync {
+    const val DEFAULT = 0
+    const val STEP_MS = 25
+    const val MAX_MS = 1000
+
+    fun clamp(ms: Int): Int = ms.coerceIn(-MAX_MS, MAX_MS)
+
+    /** How long the picture waits for a shift of [ms]. */
+    fun videoDelayMs(ms: Int): Int = clamp(ms).coerceAtLeast(0)
+
+    /** How long the sound waits for a shift of [ms]. */
+    fun audioDelayMs(ms: Int): Int = (-clamp(ms)).coerceAtLeast(0)
+}
+
 /** How the mirrored picture is laid out when its shape differs from the screen's. */
 enum class PictureFit {
     /** The whole picture, with black bars where the shapes differ. */

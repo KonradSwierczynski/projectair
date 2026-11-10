@@ -68,8 +68,8 @@
     <string name="error_engine">Die AirPlay-Engine konnte nicht gestartet werden.</string>
     <string name="error_listener">Der AirPlay-Empfang konnte nicht gestartet werden.</string>
     <string name="error_announce">Der Projektor konnte im Netzwerk nicht angekündigt werden (Fehler %1$d).</string>
-    <string name="setting_picture">Bild</string>
-    <string name="setting_picture_detail">Auflösung, Bildrate und wie das Bild den Bildschirm füllt</string>
+    <string name="setting_picture">Bild und Ton</string>
+    <string name="setting_picture_detail">Auflösung, Bildrate, Bildgröße und Lippensynchronisation</string>
     <string name="picture_resolution">Auflösung</string>
     <string name="picture_resolution_detail">Wird beim Verbinden vom Gerät angefordert</string>
     <string name="resolution_auto">Automatisch</string>
@@ -88,4 +88,10 @@
     <string name="fit_fit_detail">Das ganze Bild, bei Bedarf mit schwarzen Balken</string>
     <string name="fit_fill">Füllen</string>
     <string name="fit_fill_detail">Keine schwarzen Balken; die Bildränder werden abgeschnitten</string>
+    <string name="lip_sync">Lippensynchronisation</string>
+    <string name="lip_sync_hint">Kommt der Ton zu spät, etwa über einen Bluetooth-Lautsprecher, verzögere das Bild. Geht auch beim Zuschauen: OK drücken, dann ◀ ▶.</string>
+    <string name="lip_sync_detail">◀ ▶ verschiebt das Bild gegenüber dem Ton in Schritten von %1$d ms · OK setzt zurück</string>
+    <string name="lip_sync_none">Keine Verschiebung</string>
+    <string name="lip_sync_picture_later">Bild %1$d ms später</string>
+    <string name="lip_sync_sound_later">Ton %1$d ms später</string>
 </resources>

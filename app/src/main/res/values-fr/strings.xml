@@ -68,8 +68,8 @@
     <string name="error_engine">Le moteur AirPlay n\'a pas pu démarrer.</string>
     <string name="error_listener">L\'écoute AirPlay n\'a pas pu démarrer.</string>
     <string name="error_announce">Le projecteur n\'a pas pu être annoncé sur le réseau (erreur %1$d).</string>
-    <string name="setting_picture">Image</string>
-    <string name="setting_picture_detail">Résolution, fréquence d\'images et remplissage de l\'écran</string>
+    <string name="setting_picture">Image et son</string>
+    <string name="setting_picture_detail">Résolution, fréquence d\'images, taille de l\'image et synchronisation labiale</string>
     <string name="picture_resolution">Résolution</string>
     <string name="picture_resolution_detail">Demandée à l\'appareil lors de la connexion</string>
     <string name="resolution_auto">Automatique</string>
@@ -88,4 +88,10 @@
     <string name="fit_fit_detail">L\'image entière, avec des bandes noires si nécessaire</string>
     <string name="fit_fill">Remplir</string>
     <string name="fit_fill_detail">Sans bandes noires ; les bords de l\'image sont coupés</string>
+    <string name="lip_sync">Synchronisation labiale</string>
+    <string name="lip_sync_hint">Si le son arrive en retard, par exemple sur une enceinte Bluetooth, retardez l\'image. Réglable aussi pendant la lecture : appuyez sur OK, puis ◀ ▶.</string>
+    <string name="lip_sync_detail">◀ ▶ décale l\'image par rapport au son par pas de %1$d ms · OK remet à zéro</string>
+    <string name="lip_sync_none">Aucun décalage</string>
+    <string name="lip_sync_picture_later">Image retardée de %1$d ms</string>
+    <string name="lip_sync_sound_later">Son retardé de %1$d ms</string>
 </resources>
