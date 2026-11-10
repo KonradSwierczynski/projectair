@@ -1,0 +1,49 @@
+Deliver volume changes while the connection has no audio session.
+
+A TEARDOWN without a stream list destroys the connection's audio session
+(conn->raop_rtp, raop_handler_teardown) while the RTSP connection itself
+stays open, which is what a sender that paused music for a while leaves
+behind. UxPlay v1.73.7 then drops every "volume:" SET_PARAMETER on that
+connection, although it already has a branch for an audio session that is
+not running: hand the volume to audio_set_volume there too, so the next
+stream starts at the volume the sender shows. "progress:" still needs the
+audio session and keeps its warning.
+
+Same fix as patch 0006 of jqssun/android-airplay-server (GPL-3.0).
+
+--- a/lib/raop_handlers.h
++++ b/lib/raop_handlers.h
+@@ -1141,24 +1141,26 @@
+     if (!strcmp(content_type, "text/parameters")) {
+         char *datastr = NULL;
+         datastr = calloc(1, datalen + 1);
+-        if (data && datastr && conn->raop_rtp) {
++        if (data && datastr) {
+             memcpy(datastr, data, datalen);
+             if ((datalen >= 8) && !strncmp(datastr, "volume: ", 8)) {
+                 float vol = 0.0f;
+                 sscanf(datastr+8, "%f", &vol);
+-                if (raop_rtp_is_running(conn->raop_rtp)) {
++                if (conn->raop_rtp && raop_rtp_is_running(conn->raop_rtp)) {
+                     raop_rtp_set_volume(conn->raop_rtp, vol);
+                 } else if (raop->callbacks.audio_set_volume) {
+                     /* set volume in playbin (hls) */
+                     raop->callbacks.audio_set_volume(raop->callbacks.cls, vol);
+                 }
+             } else if ((datalen >= 10) && !strncmp(datastr, "progress: ", 10)) {
+-                uint32_t start = 0, curr = 0, end = 0;
+-                sscanf(datastr+10, "%"PRIu32"/%"PRIu32"/%"PRIu32, &start, &curr, &end);
+-                raop_rtp_set_progress(conn->raop_rtp, start, curr, end);
++                if (conn->raop_rtp) {
++                    uint32_t start = 0, curr = 0, end = 0;
++                    sscanf(datastr+10, "%"PRIu32"/%"PRIu32"/%"PRIu32, &start, &curr, &end);
++                    raop_rtp_set_progress(conn->raop_rtp, start, curr, end);
++                } else {
++                    logger_log(raop->logger, LOGGER_WARNING, "RAOP not initialized at SET_PARAMETER");
++                }
+             }
+-        } else if (!conn->raop_rtp) {
+-            logger_log(raop->logger, LOGGER_WARNING, "RAOP not initialized at SET_PARAMETER");
+         }
+         free(datastr);
+     } else if (!strcmp(content_type, "image/jpeg") || !strcmp(content_type, "image/png")) {
