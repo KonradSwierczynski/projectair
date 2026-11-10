@@ -164,4 +164,8 @@
     <string name="approval_back_hint">Terug weigert deze keer</string>
     <string name="action_allow_once">Eén keer toestaan</string>
     <string name="action_always_allow">Altijd toestaan</string>
+    <string name="now_playing_from">Speelt af vanaf %1$s</string>
+    <string name="now_playing_no_title">Zonder titel</string>
+    <string name="now_playing_paused">Gepauzeerd</string>
+    <string name="action_disconnect">Verbreken</string>
 </resources>

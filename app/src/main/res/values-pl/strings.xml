@@ -164,4 +164,8 @@
     <string name="approval_back_hint">Wstecz odrzuca tym razem</string>
     <string name="action_allow_once">Zezwól raz</string>
     <string name="action_always_allow">Zawsze zezwalaj</string>
+    <string name="now_playing_from">Odtwarzane z urządzenia %1$s</string>
+    <string name="now_playing_no_title">Bez tytułu</string>
+    <string name="now_playing_paused">Wstrzymano</string>
+    <string name="action_disconnect">Rozłącz</string>
 </resources>

@@ -218,4 +218,8 @@
     <string name="approval_back_hint">Back refuses this time</string>
     <string name="action_allow_once">Allow once</string>
     <string name="action_always_allow">Always allow</string>
+    <string name="now_playing_from">Playing from %1$s</string>
+    <string name="now_playing_no_title">Untitled</string>
+    <string name="now_playing_paused">Paused</string>
+    <string name="action_disconnect">Disconnect</string>
 </resources>

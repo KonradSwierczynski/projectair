@@ -164,4 +164,8 @@
     <string name="approval_back_hint">Retour refuse cette fois</string>
     <string name="action_allow_once">Autoriser une fois</string>
     <string name="action_always_allow">Toujours autoriser</string>
+    <string name="now_playing_from">Lecture depuis %1$s</string>
+    <string name="now_playing_no_title">Sans titre</string>
+    <string name="now_playing_paused">En pause</string>
+    <string name="action_disconnect">Déconnecter</string>
 </resources>

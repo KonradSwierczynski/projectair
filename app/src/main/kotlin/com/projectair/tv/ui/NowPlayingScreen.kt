@@ -1,0 +1,237 @@
+package com.projectair.tv.ui
+
+import android.graphics.BitmapFactory
+import android.os.SystemClock
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Button
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import com.projectair.tv.R
+import com.projectair.tv.service.CoverArt
+import com.projectair.tv.service.NowPlaying
+import com.projectair.tv.service.ServerState
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/**
+ * Shown instead of the home screen while a device streams audio only: cover
+ * art, title, artist, album and how far the track has got.
+ *
+ * Settings stay one button away; Back leaves the app like on the home
+ * screen, and the music plays on.
+ */
+@Composable
+fun NowPlayingScreen(
+    state: ServerState,
+    onOpenSettings: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    val track = state.nowPlaying ?: NowPlaying()
+    val settingsFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) { settingsFocus.requestFocus() }
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 96.dp, vertical = 72.dp),
+        horizontalArrangement = Arrangement.spacedBy(64.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(track.coverArt, Modifier.size(COVER_SIZE))
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = state.client?.name?.let { stringResource(R.string.now_playing_from, it) }
+                    ?: stringResource(R.string.status_music),
+                style = MaterialTheme.typography.titleMedium,
+                color = Palette.Brand,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = track.title ?: stringResource(R.string.now_playing_no_title),
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            track.artist?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            track.album?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Palette.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(40.dp))
+            ProgressRow(track)
+            Spacer(Modifier.height(40.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Button(onClick = onOpenSettings, modifier = Modifier.focusRequester(settingsFocus)) {
+                    Text(stringResource(R.string.action_settings))
+                }
+                Button(onClick = onDisconnect) {
+                    Text(stringResource(R.string.action_disconnect))
+                }
+            }
+        }
+    }
+}
+
+/** The cover art, or a plain tile with a note when the sender sent none. */
+@Composable
+private fun Cover(art: CoverArt?, modifier: Modifier = Modifier) {
+    // decoding a large JPEG takes a while; not on the main thread
+    val image by produceState<ImageBitmap?>(initialValue = null, art) {
+        value = art?.let { withContext(Dispatchers.Default) { decodeCover(it.bytes) } }
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(Palette.Panel),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bitmap = image
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(text = "♪", fontSize = 160.sp, color = Palette.Idle)
+        }
+    }
+}
+
+/** A bar for how far the track has got, the time played and the length; just the time if the length is unknown. */
+@Composable
+private fun ProgressRow(track: NowPlaying) {
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(track.playing) {
+        while (track.playing) {
+            now = SystemClock.elapsedRealtime()
+            delay(TICK_MS)
+        }
+    }
+    val position = track.positionAt(maxOf(now, track.positionAtMs))
+    val duration = track.durationMs
+
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (duration > 0) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Palette.Panel),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth((position.toFloat() / duration).coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .background(Palette.Brand),
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = formatDuration(position) + if (duration > 0) " / " + formatDuration(duration) else "",
+                style = MaterialTheme.typography.titleMedium,
+                color = Palette.TextMuted,
+            )
+            if (!track.playing) {
+                Spacer(Modifier.width(24.dp))
+                Text(
+                    text = stringResource(R.string.now_playing_paused),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Palette.Warn,
+                )
+            }
+        }
+    }
+}
+
+/** m:ss, or h:mm:ss from an hour on. */
+internal fun formatDuration(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    val hours = total / 3600
+    val minutes = total / 60 % 60
+    val seconds = total % 60
+    return if (hours > 0) {
+        String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
+    }
+}
+
+/** Decodes the cover no larger than needed for the tile; null if it is not an image. */
+private fun decodeCover(bytes: ByteArray): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= COVER_PIXELS) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+}
+
+private val COVER_SIZE = 440.dp
+
+/** The tile's size in pixels on a 1080p panel, roughly; decoding more is wasted memory. */
+private const val COVER_PIXELS = 660
+
+private const val TICK_MS = 500L
