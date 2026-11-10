@@ -24,6 +24,10 @@ library in an Android TV app.
   that paired are remembered
 - Optional question before a device connects (allow once, always allow, block), and a list of
   known devices under Settings → Devices to forget, block or unblock them
+- Music streaming: audio-only AirPlay (Apple Music, Spotify, podcasts …) played smoothly, with
+  a Now Playing screen (cover art, title, artist, album, progress); play/pause, next and
+  previous from the projector remote when the sender allows it. Music does not bring the app to
+  the front
 - English, Polish, German, French, Spanish, Italian and Dutch: follows the system language, or
   choose one under Settings → Language (Android 13 and newer)
 
@@ -36,7 +40,8 @@ library in an Android TV app.
 | M2 – mirroring with sound | picture and sound confirmed from an iPhone; rotation, reconnects and lip-sync not yet checked |
 | M3 – settings UI | renaming, on/off, language choice and restart after an update verified on the projector |
 
-Not yet verified on the projector: starting at boot (needs a projector restart), opening
+Music streaming (ALAC playback, metadata, remote control) is built but not yet verified with an
+Apple device. Not yet verified on the projector: starting at boot (needs a projector restart), opening
 automatically when mirroring starts, and the stop-mirroring dialog.
 
 The translations were written together with the code and have not been reviewed by native

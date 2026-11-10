@@ -399,8 +399,8 @@ class ServerController(
         audioFrames.set(0)
         resetRates = true
         _state.update {
-            // The same device asking again (it does when it resumes after a
-            // pause) keeps what it was doing; another one starts afresh.
+            // The same device asking again keeps what it was doing; another
+            // one starts afresh.
             val sameDevice = it.client?.deviceId == deviceId
             val phase = when {
                 it.phase == Phase.MIRRORING -> Phase.MIRRORING
@@ -631,9 +631,9 @@ class ServerController(
 
     override fun onAudioStop() {
         audioPlayer.stop()
-        // The audio stream was torn down, but the device is still connected
-        // (it does this when paused for a while): the Now Playing screen
-        // stays, paused, until the connection closes.
+        // The audio stream was torn down (TEARDOWN of the audio stream), but
+        // the device may still be connected: the Now Playing screen stays,
+        // paused, until the connection closes or sound comes again.
         musicSounding = false
         updateNowPlaying { it.withPlaying(false, now()) }
     }
