@@ -168,4 +168,10 @@
     <string name="now_playing_no_title">Zonder titel</string>
     <string name="now_playing_paused">Gepauzeerd</string>
     <string name="action_disconnect">Verbreken</string>
+    <string name="action_previous">Vorige</string>
+    <string name="action_play">Afspelen</string>
+    <string name="action_pause">Pauze</string>
+    <string name="action_next">Volgende</string>
+    <string name="remote_searching">Afspeelbediening van het apparaat zoeken…</string>
+    <string name="remote_unavailable">Dit apparaat kan niet van hieruit worden bediend: pauzeer en sla over op het apparaat</string>
 </resources>

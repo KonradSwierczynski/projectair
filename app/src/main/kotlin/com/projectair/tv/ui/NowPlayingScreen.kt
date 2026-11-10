@@ -31,6 +31,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +46,9 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.projectair.tv.R
+import com.projectair.tv.discovery.RemoteCommand
 import com.projectair.tv.service.CoverArt
+import com.projectair.tv.service.RemoteControl
 import com.projectair.tv.service.NowPlaying
 import com.projectair.tv.service.ServerState
 import java.util.Locale
@@ -53,23 +60,37 @@ import kotlinx.coroutines.withContext
  * Shown instead of the home screen while a device streams audio only: cover
  * art, title, artist, album and how far the track has got.
  *
- * Settings stay one button away; Back leaves the app like on the home
- * screen, and the music plays on.
+ * When the sender can be controlled, previous / play-pause / next buttons
+ * take the first focus, so OK pauses and left / right then OK skip; media
+ * keys work too, on remotes that have them. Settings stay one button away;
+ * Back leaves the app like on the home screen, and the music plays on.
  */
 @Composable
 fun NowPlayingScreen(
     state: ServerState,
+    onCommand: (RemoteCommand) -> Unit,
     onOpenSettings: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
     val track = state.nowPlaying ?: NowPlaying()
+    val controllable = track.remote == RemoteControl.AVAILABLE
+    val playFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
 
-    LaunchedEffect(Unit) { settingsFocus.requestFocus() }
+    // Disabled buttons cannot hold the focus: move it whenever they change.
+    LaunchedEffect(controllable) {
+        if (controllable) playFocus.requestFocus() else settingsFocus.requestFocus()
+    }
 
     Row(
         modifier = Modifier
             .fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                if (!controllable || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val command = mediaKeyCommand(event.key) ?: return@onPreviewKeyEvent false
+                if (event.nativeKeyEvent.repeatCount == 0) onCommand(command)
+                true
+            }
             .padding(horizontal = 96.dp, vertical = 72.dp),
         horizontalArrangement = Arrangement.spacedBy(64.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -118,6 +139,32 @@ fun NowPlayingScreen(
             Spacer(Modifier.height(40.dp))
             ProgressRow(track)
             Spacer(Modifier.height(40.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Button(onClick = { onCommand(RemoteCommand.PREVIOUS) }, enabled = controllable) {
+                    Text(stringResource(R.string.action_previous))
+                }
+                Button(
+                    onClick = { onCommand(RemoteCommand.PLAY_PAUSE) },
+                    enabled = controllable,
+                    modifier = Modifier.focusRequester(playFocus),
+                ) {
+                    Text(stringResource(if (track.playing) R.string.action_pause else R.string.action_play))
+                }
+                Button(onClick = { onCommand(RemoteCommand.NEXT) }, enabled = controllable) {
+                    Text(stringResource(R.string.action_next))
+                }
+            }
+            if (!controllable) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(
+                        if (track.remote == RemoteControl.SEARCHING) R.string.remote_searching else R.string.remote_unavailable,
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Palette.TextMuted,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Button(onClick = onOpenSettings, modifier = Modifier.focusRequester(settingsFocus)) {
                     Text(stringResource(R.string.action_settings))
@@ -203,6 +250,14 @@ private fun ProgressRow(track: NowPlaying) {
             }
         }
     }
+}
+
+/** The command a media key on the remote stands for, if any. */
+private fun mediaKeyCommand(key: Key): RemoteCommand? = when (key) {
+    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> RemoteCommand.PLAY_PAUSE
+    Key.MediaNext, Key.MediaFastForward -> RemoteCommand.NEXT
+    Key.MediaPrevious, Key.MediaRewind -> RemoteCommand.PREVIOUS
+    else -> null
 }
 
 /** m:ss, or h:mm:ss from an hour on. */

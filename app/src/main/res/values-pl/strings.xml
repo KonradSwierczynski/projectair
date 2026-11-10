@@ -168,4 +168,10 @@
     <string name="now_playing_no_title">Bez tytułu</string>
     <string name="now_playing_paused">Wstrzymano</string>
     <string name="action_disconnect">Rozłącz</string>
+    <string name="action_previous">Poprzedni</string>
+    <string name="action_play">Odtwórz</string>
+    <string name="action_pause">Pauza</string>
+    <string name="action_next">Następny</string>
+    <string name="remote_searching">Szukanie sterowania odtwarzaniem na urządzeniu…</string>
+    <string name="remote_unavailable">Tego urządzenia nie można stąd sterować: wstrzymuj i przełączaj utwory na urządzeniu</string>
 </resources>

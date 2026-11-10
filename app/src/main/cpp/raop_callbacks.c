@@ -86,6 +86,22 @@ new_string(JNIEnv *env, const char *str)
     return (*env)->NewStringUTF(env, str ? str : "");
 }
 
+/*
+ * Whether str is short printable ASCII. Header values come from the network
+ * as they are, and NewStringUTF aborts the process on text that is not
+ * modified UTF-8; the DACP ID (hex) and Active-Remote (a number) are ASCII.
+ */
+static bool
+is_plain_ascii(const char *str)
+{
+    if (!str || !*str) return false;
+    size_t len = 0;
+    for (const unsigned char *p = (const unsigned char *) str; *p; p++, len++) {
+        if (*p < 0x20 || *p > 0x7e || len >= 64) return false;
+    }
+    return true;
+}
+
 static jbyteArray
 new_bytes(JNIEnv *env, const void *data, int len)
 {
@@ -324,10 +340,25 @@ cb_passwd(void *cls, int *len)
     return NULL;
 }
 
+/*
+ * The first request of a connection that carries an Active-Remote header
+ * (raop.c). Forwarded like audio_remote_control_id: that one only arrives
+ * if the audio SETUP carries the headers, this one with whichever request
+ * comes first. Note the argument order, the reverse of the other one.
+ */
 static void
 cb_export_dacp(void *cls, const char *active_remote, const char *dacp_id)
 {
-    (void) cls; (void) active_remote; (void) dacp_id;
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    if (!is_plain_ascii(active_remote) || !is_plain_ascii(dacp_id)) return;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    jstring jdacp = new_string(env, dacp_id);
+    jstring jremote = new_string(env, active_remote);
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_remote_control_id, jdacp, jremote);
+    clear_exception(env);
+    (*env)->DeleteLocalRef(env, jdacp);
+    (*env)->DeleteLocalRef(env, jremote);
 }
 
 /* --- mirroring video --- */
@@ -509,6 +540,7 @@ static void
 cb_audio_remote_control_id(void *cls, const char *dacp_id, const char *active_remote_header)
 {
     callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    if (!is_plain_ascii(dacp_id) || !is_plain_ascii(active_remote_header)) return;
     JNIEnv *env = get_env();
     if (!env || !ctx->events) return;
     jstring jdacp = new_string(env, dacp_id);

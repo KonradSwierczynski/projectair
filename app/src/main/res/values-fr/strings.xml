@@ -168,4 +168,10 @@
     <string name="now_playing_no_title">Sans titre</string>
     <string name="now_playing_paused">En pause</string>
     <string name="action_disconnect">Déconnecter</string>
+    <string name="action_previous">Précédent</string>
+    <string name="action_play">Lecture</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Suivant</string>
+    <string name="remote_searching">Recherche des commandes de lecture de l\'appareil…</string>
+    <string name="remote_unavailable">Cet appareil ne peut pas être commandé d\'ici : mettez en pause et changez de morceau sur l\'appareil</string>
 </resources>

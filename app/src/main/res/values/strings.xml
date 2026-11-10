@@ -222,4 +222,10 @@
     <string name="now_playing_no_title">Untitled</string>
     <string name="now_playing_paused">Paused</string>
     <string name="action_disconnect">Disconnect</string>
+    <string name="action_previous">Previous</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Next</string>
+    <string name="remote_searching">Looking for the device\'s playback controls…</string>
+    <string name="remote_unavailable">This device cannot be controlled from here: pause and skip on the device</string>
 </resources>

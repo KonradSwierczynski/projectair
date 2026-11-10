@@ -15,7 +15,11 @@ import com.projectair.tv.data.KnownDevices
 import com.projectair.tv.data.LipSync
 import com.projectair.tv.data.Trust
 import com.projectair.tv.diagnostics.EventLog
+import com.projectair.tv.discovery.Dacp
+import com.projectair.tv.discovery.DacpBrowser
+import com.projectair.tv.discovery.DacpEndpoint
 import com.projectair.tv.discovery.MdnsService
+import com.projectair.tv.discovery.RemoteCommand
 import com.projectair.tv.discovery.NsdAdvertiser
 import com.projectair.tv.media.AirPlayAudio
 import com.projectair.tv.media.AudioPlayer
@@ -27,6 +31,7 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
@@ -297,6 +302,7 @@ class ServerController(
             EventLog.i("server stopped")
         }
         stopMedia()
+        forgetRemote()
         runningConfig = null
         _state.update { ServerState(phase = Phase.OFF, deviceName = it.deviceName, deviceId = identity.deviceId) }
     }
@@ -323,6 +329,7 @@ class ServerController(
 
     private fun endSession() {
         stopMedia()
+        forgetRemote()
         musicSounding = false
         _state.update {
             if (inSession(it.phase)) {
@@ -593,7 +600,11 @@ class ServerController(
             it.copy(
                 phase = if (startsMusic) Phase.MUSIC else it.phase,
                 stream = it.stream.copy(audioCodec = codec),
-                nowPlaying = if (startsMusic) (it.nowPlaying ?: NowPlaying()).withPlaying(false, now()) else it.nowPlaying,
+                nowPlaying = if (startsMusic) {
+                    (it.nowPlaying ?: NowPlaying()).withPlaying(false, now()).copy(remote = remoteStatus())
+                } else {
+                    it.nowPlaying
+                },
             )
         }
     }
@@ -701,7 +712,119 @@ class ServerController(
         }
     }
 
-    override fun onRemoteControlId(dacpId: String, activeRemote: String) = Unit
+    // ---- remote control of the sender (DACP) ----
+
+    private data class RemoteId(val dacpId: String, val activeRemote: String)
+
+    private val dacpBrowser = DacpBrowser(appContext)
+
+    /** Searches and sends commands, one thing at a time; never UxPlay's threads or the main thread. */
+    private val remoteExecutor = Executors.newSingleThreadExecutor { Thread(it, "remote-control").apply { isDaemon = true } }
+
+    /** What the sender of the current session sent to be controlled with; written on [remoteExecutor] only. */
+    @Volatile
+    private var remoteId: RemoteId? = null
+
+    /** Where that sender's remote-control server listens, once found. */
+    @Volatile
+    private var remoteEndpoint: DacpEndpoint? = null
+
+    /** Commands waiting or on their way, so a sender that does not answer cannot pile them up. */
+    private val remoteCommandsQueued = AtomicInteger()
+
+    private fun remoteStatus(): RemoteControl = when {
+        remoteId == null -> RemoteControl.UNAVAILABLE
+        remoteEndpoint == null -> RemoteControl.SEARCHING
+        else -> RemoteControl.AVAILABLE
+    }
+
+    private fun publishRemote() {
+        updateNowPlaying { it.copy(remote = remoteStatus()) }
+    }
+
+    /** Starts looking for the sender's remote-control server; on [remoteExecutor]. */
+    private fun browseRemote(dacpId: String) {
+        remoteEndpoint = null
+        dacpBrowser.start(
+            dacpId,
+            onFound = { endpoint ->
+                remoteExecutor.execute {
+                    if (remoteId?.dacpId == dacpId) {
+                        remoteEndpoint = endpoint
+                        publishRemote()
+                    }
+                }
+            },
+            onLost = {
+                remoteExecutor.execute {
+                    if (remoteId?.dacpId == dacpId) {
+                        remoteEndpoint = null
+                        publishRemote()
+                    }
+                }
+            },
+        )
+    }
+
+    /** The session ended: its sender can no longer be controlled. */
+    private fun forgetRemote() {
+        remoteExecutor.execute {
+            if (remoteId == null) return@execute
+            remoteId = null
+            remoteEndpoint = null
+            dacpBrowser.stop()
+        }
+    }
+
+    override fun onRemoteControlId(dacpId: String, activeRemote: String) {
+        // Arrives with the first request of each connection and with the
+        // audio set-up, mostly the same again; never wait here.
+        val id = RemoteId(dacpId, activeRemote)
+        remoteExecutor.execute {
+            val previous = remoteId
+            if (previous == id) return@execute
+            remoteId = id
+            if (previous?.dacpId != dacpId) {
+                EventLog.i("the sender can be controlled (DACP ID $dacpId)")
+                browseRemote(dacpId)
+            }
+            publishRemote()
+        }
+    }
+
+    /**
+     * Asks the sender to play or pause, or skip. Best effort: nothing
+     * happens if it offered no remote control or cannot be reached; the
+     * screen sees the result in what the sender does next (a pause flushes
+     * the sound, a new track sends new metadata).
+     */
+    fun sendRemote(command: RemoteCommand) {
+        if (remoteCommandsQueued.get() >= MAX_QUEUED_COMMANDS) return
+        remoteCommandsQueued.incrementAndGet()
+        remoteExecutor.execute {
+            try {
+                val id = remoteId
+                val endpoint = remoteEndpoint
+                if (id == null || endpoint == null) {
+                    EventLog.w("${command.path}: the sender cannot be controlled")
+                    return@execute
+                }
+                val status = Dacp.send(endpoint, id.activeRemote, command)
+                when {
+                    status != null && status in 200..299 -> EventLog.i("${command.path} sent to the sender")
+                    status != null -> EventLog.w("the sender refused ${command.path} (HTTP $status)")
+                    else -> {
+                        // it may have moved to another port: look again
+                        EventLog.w("the sender did not answer ${command.path}")
+                        browseRemote(id.dacpId)
+                        publishRemote()
+                    }
+                }
+            } finally {
+                remoteCommandsQueued.decrementAndGet()
+            }
+        }
+    }
 
     override fun onLog(level: Int, message: ByteArray) {
         EventLog.uxplay(level, String(message, Charsets.UTF_8))
@@ -775,6 +898,9 @@ class ServerController(
 
         /** Progress this recent already belongs to the new track. */
         const val PROGRESS_GRACE_MS = 2_000L
+
+        /** Remote-control commands that may wait while one is on its way. */
+        const val MAX_QUEUED_COMMANDS = 2
 
         /** UxPlay's debug level dumps every packet, which floods the log and costs CPU. */
         const val NATIVE_DEBUG_LOG = false

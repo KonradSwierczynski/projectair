@@ -168,4 +168,10 @@
     <string name="now_playing_no_title">Ohne Titel</string>
     <string name="now_playing_paused">Pausiert</string>
     <string name="action_disconnect">Trennen</string>
+    <string name="action_previous">Zurück</string>
+    <string name="action_play">Wiedergabe</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Weiter</string>
+    <string name="remote_searching">Wiedergabesteuerung des Geräts wird gesucht …</string>
+    <string name="remote_unavailable">Dieses Gerät lässt sich nicht von hier steuern: Pause und Titelwechsel am Gerät</string>
 </resources>

@@ -168,4 +168,10 @@
     <string name="now_playing_no_title">Sin título</string>
     <string name="now_playing_paused">En pausa</string>
     <string name="action_disconnect">Desconectar</string>
+    <string name="action_previous">Anterior</string>
+    <string name="action_play">Reproducir</string>
+    <string name="action_pause">Pausa</string>
+    <string name="action_next">Siguiente</string>
+    <string name="remote_searching">Buscando los controles de reproducción del dispositivo…</string>
+    <string name="remote_unavailable">Este dispositivo no se puede controlar desde aquí: pausa y cambia de pista en el dispositivo</string>
 </resources>

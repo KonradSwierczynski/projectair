@@ -163,6 +163,7 @@ class MainActivity : ComponentActivity() {
                     // what plays takes the home screen's place; the other screens stay reachable
                     state.phase == Phase.MUSIC && screen == Screen.HOME -> NowPlayingScreen(
                         state = state,
+                        onCommand = { command -> app.controller.sendRemote(command) },
                         onOpenSettings = { screen = Screen.SETTINGS },
                         onDisconnect = { app.controller.disconnectClient() },
                     )
