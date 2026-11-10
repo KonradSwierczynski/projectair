@@ -39,9 +39,11 @@ library in an Android TV app.
 | M1 – native core, projector visible on Apple devices | done, verified on the projector |
 | M2 – mirroring with sound | picture and sound confirmed from an iPhone; rotation, reconnects and lip-sync not yet checked |
 | M3 – settings UI | renaming, on/off, language choice and restart after an update verified on the projector |
+| v2 phase 1 – picture settings, lip-sync, stats overlay, diagnostics | picture settings, the lip-sync row and diagnostics verified on the projector; the overlay, fill and 60 fps need a mirroring session |
+| v2 phase 2 – AirPlay code, question before connecting, known devices | switches and screens verified on the projector; the code handshake and the question need an Apple device |
+| v2 phase 3 – music streaming | starts and runs on the projector; playback, track details and remote control need an Apple device |
 
-Music streaming (ALAC playback, metadata, remote control) is built but not yet verified with an
-Apple device. Not yet verified on the projector: starting at boot (needs a projector restart), opening
+Also not yet verified on the projector: starting at boot (needs a projector restart), opening
 automatically when mirroring starts, and the stop-mirroring dialog.
 
 The translations were written together with the code and have not been reviewed by native
