@@ -37,7 +37,7 @@ class AirPlayService : LifecycleService() {
             app.settings.deviceName
                 .map { SettingsStore.sanitizeDeviceName(it) }
                 .distinctUntilChanged()
-                .collect { name -> app.controller.start(name) }
+                .collect { name -> app.controller.start(app.controller.configFor(name)) }
         }
         lifecycleScope.launch {
             app.controller.state

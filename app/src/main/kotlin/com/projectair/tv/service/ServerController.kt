@@ -44,8 +44,8 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
 
     // Only touched on the executor thread.
     private var handle = 0L
-    private var runningName: String? = null
-    private var pendingName: String? = null
+    private var runningConfig: ServerConfig? = null
+    private var pendingConfig: ServerConfig? = null
 
     /** Bumped on every start/stop so late callbacks of an old server are ignored. */
     @Volatile
@@ -57,29 +57,40 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     private val lastStatsPublishMs = AtomicLong()
 
     /**
-     * Starts the server as [deviceName], or restarts it if it runs under
-     * another name. A rename waits until a device that is connected has left,
+     * Starts the server with [config], or restarts it if it runs with another
+     * one. The restart waits until a device that is connected has left,
      * because restarting would cut it off.
      */
-    fun start(deviceName: String) {
+    fun start(config: ServerConfig) {
         executor.execute {
-            if (handle != 0L && runningName == deviceName) {
-                setPendingName(null)
+            if (handle != 0L && runningConfig == config) {
+                setPendingConfig(null)
                 return@execute
             }
             if (handle != 0L && sessionActive()) {
-                setPendingName(deviceName)
+                setPendingConfig(config)
                 return@execute
             }
-            setPendingName(null)
+            setPendingConfig(null)
             stopOnThread()
-            startOnThread(deviceName)
+            startOnThread(config)
         }
+    }
+
+    /** The config for [name] and the given picture choices on this projector's panel. */
+    fun configFor(name: String, width: Int = 0, height: Int = 0, maxFps: Int = ServerConfig.DEFAULT_MAX_FPS): ServerConfig {
+        val (autoWidth, autoHeight) = displayMode().let { ServerConfig.autoSize(it.width, it.height) }
+        return ServerConfig(
+            name = name,
+            width = if (width > 0) width else autoWidth,
+            height = if (height > 0) height else autoHeight,
+            maxFps = maxFps,
+        )
     }
 
     fun stop() {
         executor.execute {
-            pendingName = null
+            pendingConfig = null
             stopOnThread()
         }
     }
@@ -101,19 +112,26 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         return phase == Phase.CONNECTED || phase == Phase.MIRRORING
     }
 
-    private fun setPendingName(name: String?) {
-        pendingName = name
-        _state.update { it.copy(pendingDeviceName = name) }
+    private fun setPendingConfig(config: ServerConfig?) {
+        pendingConfig = config
+        val running = runningConfig
+        _state.update {
+            it.copy(
+                // the name row of the settings only cares about a rename
+                pendingDeviceName = config?.name?.takeIf { name -> name != running?.name },
+                restartPending = config != null,
+            )
+        }
     }
 
-    private fun applyPendingName() {
+    private fun applyPendingConfig() {
         executor.execute {
-            val name = pendingName ?: return@execute
+            val config = pendingConfig ?: return@execute
             if (sessionActive()) return@execute
-            setPendingName(null)
-            if (handle != 0L && runningName != name) {
+            setPendingConfig(null)
+            if (handle != 0L && runningConfig != config) {
                 stopOnThread()
-                startOnThread(name)
+                startOnThread(config)
             }
         }
     }
@@ -126,7 +144,8 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         videoDecoder.setSurface(surface)
     }
 
-    private fun startOnThread(deviceName: String) {
+    private fun startOnThread(config: ServerConfig) {
+        val deviceName = config.name
         val myGeneration = ++generation
         _state.value = ServerState(
             phase = Phase.STARTING,
@@ -152,8 +171,8 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
             return
         }
 
-        val display = displayMode()
-        NativeBridge.nativeSetDisplay(newHandle, display.width, display.height, display.refreshRate, MAX_FPS)
+        val refreshRate = displayMode().refreshRate
+        NativeBridge.nativeSetDisplay(newHandle, config.width, config.height, refreshRate, config.maxFps)
 
         val port = NativeBridge.nativeStart(newHandle, PREFERRED_PORT)
         if (port < 0) {
@@ -163,9 +182,10 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         }
 
         handle = newHandle
-        runningName = deviceName
-        _state.update { it.copy(port = port, startedAtMs = System.currentTimeMillis()) }
-        Log.i(TAG, "server \"$deviceName\" listening on port $port (${display.width}x${display.height}@${display.refreshRate})")
+        runningConfig = config
+        _state.update { it.copy(port = port, startedAtMs = System.currentTimeMillis(), config = config) }
+        Log.i(TAG, "server \"$deviceName\" listening on port $port (${config.width}x${config.height}, " +
+            "up to ${config.maxFps} fps, panel ${refreshRate} Hz)")
 
         val raopName = NativeBridge.nativeGetRaopServiceName(newHandle)
             ?: (identity.deviceId.replace(":", "") + "@" + deviceName)
@@ -206,7 +226,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
             Log.i(TAG, "server stopped")
         }
         stopMedia()
-        runningName = null
+        runningConfig = null
         _state.update { ServerState(phase = Phase.OFF, deviceName = it.deviceName, deviceId = identity.deviceId) }
     }
 
@@ -217,23 +237,12 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
 
     private data class DisplayMode(val width: Int, val height: Int, val refreshRate: Int)
 
-    /** The size announced to senders: the panel's own, capped at 1080p for H.264 mirroring. */
+    /** The panel's size and refresh rate. */
     private fun displayMode(): DisplayMode {
         val mode = appContext.getSystemService(DisplayManager::class.java)
             ?.getDisplay(Display.DEFAULT_DISPLAY)?.mode
-        var width = mode?.physicalWidth ?: 1920
-        var height = mode?.physicalHeight ?: 1080
-        if (width < height) {
-            val swap = width
-            width = height
-            height = swap
-        }
-        if (width > 1920 || height > 1080) {
-            width = 1920
-            height = 1080
-        }
         val refreshRate = (mode?.refreshRate ?: 60f).roundToInt().coerceIn(24, 60)
-        return DisplayMode(width, height, refreshRate)
+        return DisplayMode(mode?.physicalWidth ?: 0, mode?.physicalHeight ?: 0, refreshRate)
     }
 
     private fun stopMedia() {
@@ -250,7 +259,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
                 it
             }
         }
-        applyPendingName()
+        applyPendingConfig()
     }
 
     // ---- AirPlayEvents: called on UxPlay's threads ----
@@ -407,7 +416,6 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     private companion object {
         const val TAG = "ProjectAIR"
         const val PREFERRED_PORT = 7000
-        const val MAX_FPS = 30
         const val STATS_INTERVAL_MS = 1000L
 
         /** UxPlay's debug level dumps every packet, which floods the log and costs CPU. */

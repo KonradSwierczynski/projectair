@@ -54,6 +54,10 @@ data class ServerState(
     val advertisedName: String? = null,
     /** A new name that takes effect once the current session has ended. */
     val pendingDeviceName: String? = null,
+    /** Changed settings wait for the current session to end before the server restarts with them. */
+    val restartPending: Boolean = false,
+    /** What the running server was started with; null while it is not running. */
+    val config: ServerConfig? = null,
     val port: Int = 0,
     val deviceId: String = "",
     val client: ClientInfo? = null,
