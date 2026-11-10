@@ -4,9 +4,11 @@
 # straight from their submodules) follows jqssun/android-airplay-server.
 
 cmake_minimum_required(VERSION 3.22.1)
-project(projectair C)
+# C++ only for Apple's ALAC decoder; everything else is C.
+project(projectair C CXX)
 
 set(CMAKE_C_STANDARD 17)
+set(CMAKE_CXX_STANDARD 17)
 
 set(THIRD_PARTY ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 
@@ -171,11 +173,31 @@ target_compile_definitions(airplay PUBLIC
 target_compile_options(airplay PRIVATE -w)
 target_link_libraries(airplay PUBLIC llhttp playfair plist crypto)
 
+# ---------- Apple ALAC decoder (music streaming) ----------
+# Only the decoder half of the codec directory; the encoder is not needed.
+set(ALAC_SRC ${THIRD_PARTY}/alac/codec)
+add_library(alac STATIC
+    ${ALAC_SRC}/ALACBitUtilities.c
+    ${ALAC_SRC}/ALACDecoder.cpp
+    ${ALAC_SRC}/EndianPortable.c
+    ${ALAC_SRC}/ag_dec.c
+    ${ALAC_SRC}/dp_dec.c
+    ${ALAC_SRC}/matrix_dec.c
+)
+target_include_directories(alac PUBLIC ${ALAC_SRC})
+# EndianPortable.c only recognises x86 and Windows as little-endian (Apple's
+# SDK defines the macro itself); on Android ARM it would misread the
+# big-endian magic cookie. Every Android ABI is little-endian.
+target_compile_definitions(alac PRIVATE TARGET_RT_LITTLE_ENDIAN=1)
+target_compile_options(alac PRIVATE -w)
+
 # ---------- JNI bridge ----------
 add_library(projectair SHARED
+    alac_jni.c
+    alac_wrapper.cpp
     dnssd_android.c
     native_bridge.c
     raop_callbacks.c
 )
 target_compile_options(projectair PRIVATE -Wall -Wextra)
-target_link_libraries(projectair PRIVATE airplay log)
+target_link_libraries(projectair PRIVATE airplay alac log)

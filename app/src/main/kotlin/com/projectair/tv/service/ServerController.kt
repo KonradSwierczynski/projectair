@@ -17,6 +17,7 @@ import com.projectair.tv.data.Trust
 import com.projectair.tv.diagnostics.EventLog
 import com.projectair.tv.discovery.MdnsService
 import com.projectair.tv.discovery.NsdAdvertiser
+import com.projectair.tv.media.AirPlayAudio
 import com.projectair.tv.media.AudioPlayer
 import com.projectair.tv.media.VideoDecoder
 import java.io.IOException
@@ -567,12 +568,10 @@ class ServerController(
     override fun onVideoFlush() = Unit
 
     override fun onAudioFormat(ct: Int, samplesPerFrame: Int, usingScreen: Boolean, isMedia: Boolean) {
-        val codec = when (ct) {
-            2 -> "ALAC"
-            4 -> "AAC-LC"
-            8 -> "AAC-ELD"
-            else -> "type $ct"
-        }
+        val codec = AirPlayAudio.codecName(ct)
+        EventLog.i("audio stream: $codec, $samplesPerFrame samples per frame" +
+            (if (usingScreen) ", using the screen" else "") + (if (isMedia) ", media" else ""))
+        audioPlayer.setFormat(ct, samplesPerFrame)
         _state.update { it.copy(stream = it.stream.copy(audioCodec = codec)) }
     }
 

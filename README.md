@@ -93,11 +93,12 @@ adb logcat -s ProjectAIR
 
 ```
 app/src/main/cpp/            native code
-  third_party/               UxPlay, libplist, openssl-cmake (git submodules)
+  third_party/               UxPlay, libplist, openssl-cmake, alac (git submodules)
   patches/                   fixes applied to a copy of UxPlay's lib/ at build time
   dnssd_android.c            builds the service records UxPlay normally registers itself
   raop_callbacks.c           UxPlay callbacks → Kotlin
   native_bridge.c            JNI entry points
+  alac_wrapper.cpp, alac_jni.c  Apple's ALAC decoder for music → Kotlin
 app/src/main/kotlin/com/projectair/tv/
   core/                      JNI bridge and event interface
   service/                   foreground service, server controller, state model
