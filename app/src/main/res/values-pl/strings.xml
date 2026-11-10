@@ -68,4 +68,24 @@
     <string name="error_engine">Nie udało się uruchomić silnika AirPlay.</string>
     <string name="error_listener">Nie udało się uruchomić nasłuchiwania AirPlay.</string>
     <string name="error_announce">Nie udało się ogłosić projektora w sieci (błąd %1$d).</string>
+    <string name="setting_picture">Obraz</string>
+    <string name="setting_picture_detail">Rozdzielczość, liczba klatek i dopasowanie obrazu do ekranu</string>
+    <string name="picture_resolution">Rozdzielczość</string>
+    <string name="picture_resolution_detail">Projektor prosi o nią urządzenie przy połączeniu</string>
+    <string name="resolution_auto">Automatyczna</string>
+    <string name="resolution_auto_detail">%1$d × %2$d: rozdzielczość projektora, najwyżej 1080p</string>
+    <string name="resolution_1080_detail">1920 × 1080 · najostrzejszy obraz</string>
+    <string name="resolution_720_detail">1280 × 720 · mniejsze obciążenie sieci i projektora</string>
+    <string name="picture_frame_rate">Liczba klatek</string>
+    <string name="frame_rate_value">%1$d klatek na sekundę</string>
+    <string name="frame_rate_short">%1$d kl./s</string>
+    <string name="frame_rate_30_detail">Stabilnie w większości sieci Wi-Fi</string>
+    <string name="frame_rate_60_detail">Płynniejszy ruch; wymaga mocnego sygnału Wi-Fi</string>
+    <string name="picture_restart_note">Zmiana rozdzielczości lub liczby klatek na chwilę uruchamia AirPlay ponownie.</string>
+    <string name="picture_restart_pending">Zmiana zacznie działać, gdy połączone urządzenie się rozłączy.</string>
+    <string name="picture_fit">Wielkość obrazu</string>
+    <string name="fit_fit">Dopasuj</string>
+    <string name="fit_fit_detail">Cały obraz, w razie potrzeby z czarnymi pasami</string>
+    <string name="fit_fill">Wypełnij</string>
+    <string name="fit_fill_detail">Bez czarnych pasów; brzegi obrazu są obcinane</string>
 </resources>

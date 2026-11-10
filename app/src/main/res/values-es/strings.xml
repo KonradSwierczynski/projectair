@@ -68,4 +68,24 @@
     <string name="error_engine">No se pudo iniciar el motor de AirPlay.</string>
     <string name="error_listener">No se pudo iniciar la escucha de AirPlay.</string>
     <string name="error_announce">No se pudo anunciar el proyector en la red (error %1$d).</string>
+    <string name="setting_picture">Imagen</string>
+    <string name="setting_picture_detail">Resolución, fotogramas por segundo y ajuste a la pantalla</string>
+    <string name="picture_resolution">Resolución</string>
+    <string name="picture_resolution_detail">Se solicita al dispositivo al conectarse</string>
+    <string name="resolution_auto">Automática</string>
+    <string name="resolution_auto_detail">%1$d × %2$d: la resolución del proyector, como máximo 1080p</string>
+    <string name="resolution_1080_detail">1920 × 1080 · la imagen más nítida</string>
+    <string name="resolution_720_detail">1280 × 720 · menos carga para la red y el proyector</string>
+    <string name="picture_frame_rate">Fotogramas por segundo</string>
+    <string name="frame_rate_value">%1$d fotogramas por segundo</string>
+    <string name="frame_rate_short">%1$d fps</string>
+    <string name="frame_rate_30_detail">Estable en la mayoría de las redes Wi-Fi</string>
+    <string name="frame_rate_60_detail">Movimiento más fluido; necesita una señal Wi-Fi fuerte</string>
+    <string name="picture_restart_note">Cambiar la resolución o los fotogramas por segundo reinicia AirPlay un momento.</string>
+    <string name="picture_restart_pending">Se aplicará cuando se desconecte el dispositivo conectado.</string>
+    <string name="picture_fit">Tamaño de la imagen</string>
+    <string name="fit_fit">Ajustar</string>
+    <string name="fit_fit_detail">La imagen completa, con franjas negras si hace falta</string>
+    <string name="fit_fill">Rellenar</string>
+    <string name="fit_fill_detail">Sin franjas negras; los bordes de la imagen se recortan</string>
 </resources>

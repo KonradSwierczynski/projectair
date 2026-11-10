@@ -68,4 +68,24 @@
     <string name="error_engine">Die AirPlay-Engine konnte nicht gestartet werden.</string>
     <string name="error_listener">Der AirPlay-Empfang konnte nicht gestartet werden.</string>
     <string name="error_announce">Der Projektor konnte im Netzwerk nicht angekündigt werden (Fehler %1$d).</string>
+    <string name="setting_picture">Bild</string>
+    <string name="setting_picture_detail">Auflösung, Bildrate und wie das Bild den Bildschirm füllt</string>
+    <string name="picture_resolution">Auflösung</string>
+    <string name="picture_resolution_detail">Wird beim Verbinden vom Gerät angefordert</string>
+    <string name="resolution_auto">Automatisch</string>
+    <string name="resolution_auto_detail">%1$d × %2$d: die Auflösung des Projektors, höchstens 1080p</string>
+    <string name="resolution_1080_detail">1920 × 1080 · das schärfste Bild</string>
+    <string name="resolution_720_detail">1280 × 720 · entlastet Netzwerk und Projektor</string>
+    <string name="picture_frame_rate">Bildrate</string>
+    <string name="frame_rate_value">%1$d Bilder pro Sekunde</string>
+    <string name="frame_rate_short">%1$d fps</string>
+    <string name="frame_rate_30_detail">Läuft stabil in den meisten WLANs</string>
+    <string name="frame_rate_60_detail">Flüssigere Bewegungen; braucht ein starkes WLAN-Signal</string>
+    <string name="picture_restart_note">Eine Änderung von Auflösung oder Bildrate startet AirPlay kurz neu.</string>
+    <string name="picture_restart_pending">Wird wirksam, sobald das verbundene Gerät getrennt ist.</string>
+    <string name="picture_fit">Bildgröße</string>
+    <string name="fit_fit">Einpassen</string>
+    <string name="fit_fit_detail">Das ganze Bild, bei Bedarf mit schwarzen Balken</string>
+    <string name="fit_fill">Füllen</string>
+    <string name="fit_fill_detail">Keine schwarzen Balken; die Bildränder werden abgeschnitten</string>
 </resources>

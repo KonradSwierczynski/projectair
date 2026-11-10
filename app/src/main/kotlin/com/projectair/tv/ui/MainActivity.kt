@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
@@ -13,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.projectair.tv.app
+import com.projectair.tv.data.PictureFit
 import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.service.AirPlayService
 import com.projectair.tv.service.Phase
@@ -23,7 +25,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, SETTINGS, NAME_EDITOR, LANGUAGE }
+    private enum class Screen { HOME, SETTINGS, NAME_EDITOR, LANGUAGE, PICTURE }
 
     /** True while the app is on screen only because a device started mirroring. */
     private var autoOpened = false
@@ -58,9 +60,14 @@ class MainActivity : ComponentActivity() {
             ProjectAirTheme {
                 val state by app.controller.state.collectAsStateWithLifecycle()
                 var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+                val fit by app.settings.pictureFit.collectAsStateWithLifecycle(initialValue = PictureFit.DEFAULT)
 
                 when {
-                    state.phase == Phase.MIRRORING -> MirrorScreen(controller = app.controller, state = state)
+                    state.phase == Phase.MIRRORING -> MirrorScreen(
+                        controller = app.controller,
+                        state = state,
+                        fit = fit,
+                    )
 
                     screen == Screen.SETTINGS -> SettingsScreen(
                         state = state,
@@ -74,7 +81,18 @@ class MainActivity : ComponentActivity() {
                             lifecycleScope.launch { app.settings.setAutoOpen(enabled) }
                         },
                         onChooseLanguage = { screen = Screen.LANGUAGE },
+                        onOpenPicture = { screen = Screen.PICTURE },
                         onBack = { screen = Screen.HOME },
+                    )
+
+                    screen == Screen.PICTURE -> PictureScreen(
+                        state = state,
+                        settings = app.settings,
+                        autoSize = remember { app.controller.autoSize() },
+                        onSetResolution = { value -> lifecycleScope.launch { app.settings.setResolution(value) } },
+                        onSetFrameRate = { value -> lifecycleScope.launch { app.settings.setFrameRate(value) } },
+                        onSetFit = { value -> lifecycleScope.launch { app.settings.setPictureFit(value) } },
+                        onBack = { screen = Screen.SETTINGS },
                     )
 
                     screen == Screen.LANGUAGE -> LanguageScreen(onDone = { screen = Screen.SETTINGS })

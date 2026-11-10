@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -31,16 +32,18 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.projectair.tv.R
+import com.projectair.tv.data.PictureFit
 import com.projectair.tv.service.ServerController
 import com.projectair.tv.service.ServerState
 
 /**
- * The mirrored picture, as large as it fits on the screen without distortion
- * (a phone held upright gets black bars left and right). Back asks whether to
- * stop mirroring.
+ * The mirrored picture, never distorted: with [PictureFit.FIT] as large as it
+ * fits on the screen (a phone held upright gets black bars left and right),
+ * with [PictureFit.FILL] as small as covers the whole screen, the edges that
+ * stick out cut off. Back asks whether to stop mirroring.
  */
 @Composable
-fun MirrorScreen(controller: ServerController, state: ServerState) {
+fun MirrorScreen(controller: ServerController, state: ServerState, fit: PictureFit) {
     val width = state.stream.width
     val height = state.stream.height
     val videoAspect = if (width > 0 && height > 0) width.toFloat() / height else 16f / 9f
@@ -51,10 +54,16 @@ fun MirrorScreen(controller: ServerController, state: ServerState) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
+            .clipToBounds()
             .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         val screenAspect = maxWidth / maxHeight
+        // A wider picture than the screen is limited by the screen's width when
+        // fitting, and by its height when filling.
+        val widthLimited = (videoAspect > screenAspect) == (fit == PictureFit.FIT)
+        val pictureWidth = if (widthLimited) maxWidth else maxHeight * videoAspect
+        val pictureHeight = if (widthLimited) maxWidth / videoAspect else maxHeight
         AndroidView(
             factory = { context ->
                 SurfaceView(context).apply {
@@ -72,10 +81,8 @@ fun MirrorScreen(controller: ServerController, state: ServerState) {
                     })
                 }
             },
-            modifier = Modifier.aspectRatio(
-                ratio = videoAspect,
-                matchHeightConstraintsFirst = videoAspect < screenAspect,
-            ),
+            // larger than the screen when filling; the layout centres it
+            modifier = Modifier.requiredSize(pictureWidth, pictureHeight),
         )
 
         if (confirmStop) {

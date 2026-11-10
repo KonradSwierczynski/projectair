@@ -68,4 +68,24 @@
     <string name="error_engine">De AirPlay-engine kon niet worden gestart.</string>
     <string name="error_listener">De AirPlay-ontvangst kon niet worden gestart.</string>
     <string name="error_announce">De projector kon niet op het netwerk worden aangekondigd (fout %1$d).</string>
+    <string name="setting_picture">Beeld</string>
+    <string name="setting_picture_detail">Resolutie, beeldsnelheid en hoe het beeld het scherm vult</string>
+    <string name="picture_resolution">Resolutie</string>
+    <string name="picture_resolution_detail">Wordt bij het verbinden aan het apparaat gevraagd</string>
+    <string name="resolution_auto">Automatisch</string>
+    <string name="resolution_auto_detail">%1$d × %2$d: de resolutie van de projector, hoogstens 1080p</string>
+    <string name="resolution_1080_detail">1920 × 1080 · het scherpste beeld</string>
+    <string name="resolution_720_detail">1280 × 720 · minder belasting voor netwerk en projector</string>
+    <string name="picture_frame_rate">Beeldsnelheid</string>
+    <string name="frame_rate_value">%1$d beelden per seconde</string>
+    <string name="frame_rate_short">%1$d fps</string>
+    <string name="frame_rate_30_detail">Stabiel op de meeste wifinetwerken</string>
+    <string name="frame_rate_60_detail">Vloeiendere beweging; vraagt een sterk wifisignaal</string>
+    <string name="picture_restart_note">Een andere resolutie of beeldsnelheid start AirPlay even opnieuw.</string>
+    <string name="picture_restart_pending">Gaat in zodra het verbonden apparaat de verbinding verbreekt.</string>
+    <string name="picture_fit">Beeldgrootte</string>
+    <string name="fit_fit">Passend</string>
+    <string name="fit_fit_detail">Het hele beeld, zo nodig met zwarte balken</string>
+    <string name="fit_fill">Vullend</string>
+    <string name="fit_fill_detail">Geen zwarte balken; de randen van het beeld vallen weg</string>
 </resources>

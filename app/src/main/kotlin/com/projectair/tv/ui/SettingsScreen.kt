@@ -36,6 +36,9 @@ import com.projectair.tv.BuildConfig
 import com.projectair.tv.R
 import com.projectair.tv.core.NativeBridge
 import com.projectair.tv.data.AppLanguage
+import com.projectair.tv.data.FrameRate
+import com.projectair.tv.data.PictureFit
+import com.projectair.tv.data.VideoResolution
 import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.service.ServerState
 
@@ -49,12 +52,16 @@ fun SettingsScreen(
     onSetStartOnBoot: (Boolean) -> Unit,
     onSetAutoOpen: (Boolean) -> Unit,
     onChooseLanguage: () -> Unit,
+    onOpenPicture: () -> Unit,
     onBack: () -> Unit,
 ) {
     val deviceName by settings.deviceName.collectAsStateWithLifecycle(initialValue = state.deviceName)
     val enabled by settings.airPlayEnabled.collectAsStateWithLifecycle(initialValue = true)
     val startOnBoot by settings.startOnBoot.collectAsStateWithLifecycle(initialValue = true)
     val autoOpen by settings.autoOpen.collectAsStateWithLifecycle(initialValue = true)
+    val resolution by settings.resolution.collectAsStateWithLifecycle(initialValue = VideoResolution.DEFAULT)
+    val frameRate by settings.frameRate.collectAsStateWithLifecycle(initialValue = FrameRate.DEFAULT)
+    val pictureFit by settings.pictureFit.collectAsStateWithLifecycle(initialValue = PictureFit.DEFAULT)
 
     val context = LocalContext.current
     // Re-checked whenever the screen comes back, e.g. from the system settings.
@@ -126,6 +133,14 @@ fun SettingsScreen(
                 onClick = { openOverlaySettings(context) },
             )
         }
+        SettingRow(
+            title = stringResource(R.string.setting_picture),
+            description = stringResource(
+                if (state.restartPending) R.string.picture_restart_pending else R.string.setting_picture_detail,
+            ),
+            value = pictureSummary(resolution, frameRate, pictureFit),
+            onClick = onOpenPicture,
+        )
         if (AppLanguage.isChangeable) {
             SettingRow(
                 title = stringResource(R.string.setting_language),

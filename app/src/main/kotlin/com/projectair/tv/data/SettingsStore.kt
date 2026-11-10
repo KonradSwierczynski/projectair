@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -36,6 +37,21 @@ class SettingsStore(private val context: Context) {
         .map { it[AUTO_OPEN] ?: true }
         .distinctUntilChanged()
 
+    /** Picture size requested from senders. Changing it restarts the server. */
+    val resolution: Flow<VideoResolution> = context.dataStore.data
+        .map { VideoResolution.parse(it[RESOLUTION]) }
+        .distinctUntilChanged()
+
+    /** Highest frame rate senders are asked for. Changing it restarts the server. */
+    val frameRate: Flow<Int> = context.dataStore.data
+        .map { FrameRate.parse(it[FRAME_RATE]) }
+        .distinctUntilChanged()
+
+    /** Fit or fill the screen; applies immediately. */
+    val pictureFit: Flow<PictureFit> = context.dataStore.data
+        .map { PictureFit.parse(it[PICTURE_FIT]) }
+        .distinctUntilChanged()
+
     suspend fun setDeviceName(name: String) {
         context.dataStore.edit { it[DEVICE_NAME] = name }
     }
@@ -52,6 +68,18 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[AUTO_OPEN] = enabled }
     }
 
+    suspend fun setResolution(resolution: VideoResolution) {
+        context.dataStore.edit { it[RESOLUTION] = resolution.name }
+    }
+
+    suspend fun setFrameRate(fps: Int) {
+        context.dataStore.edit { it[FRAME_RATE] = FrameRate.parse(fps) }
+    }
+
+    suspend fun setPictureFit(fit: PictureFit) {
+        context.dataStore.edit { it[PICTURE_FIT] = fit.name }
+    }
+
     companion object {
         const val DEFAULT_DEVICE_NAME = "ProjectAIR"
 
@@ -65,6 +93,9 @@ class SettingsStore(private val context: Context) {
         private val AIRPLAY_ENABLED = booleanPreferencesKey("airplay_enabled")
         private val START_ON_BOOT = booleanPreferencesKey("start_on_boot")
         private val AUTO_OPEN = booleanPreferencesKey("auto_open")
+        private val RESOLUTION = stringPreferencesKey("resolution")
+        private val FRAME_RATE = intPreferencesKey("frame_rate")
+        private val PICTURE_FIT = stringPreferencesKey("picture_fit")
 
         /** Trims [name] and cuts it to the advertised length limit without splitting a character. */
         fun sanitizeDeviceName(name: String): String {

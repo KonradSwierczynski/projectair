@@ -92,4 +92,31 @@
     <string name="error_listener">The AirPlay listener could not be started.</string>
     <!-- %1$d: system error code -->
     <string name="error_announce">The projector could not be announced on the network (error %1$d).</string>
+
+    <!-- Picture settings -->
+    <string name="setting_picture">Picture</string>
+    <string name="setting_picture_detail">Resolution, frame rate and how the picture fills the screen</string>
+    <string name="picture_resolution">Resolution</string>
+    <string name="picture_resolution_detail">Requested from the device when it connects</string>
+    <string name="resolution_auto">Automatic</string>
+    <!-- %1$d × %2$d: width and height in pixels -->
+    <string name="resolution_auto_detail">%1$d × %2$d: the projector\'s own size, at most 1080p</string>
+    <string name="resolution_1080" translatable="false">1080p</string>
+    <string name="resolution_720" translatable="false">720p</string>
+    <string name="resolution_1080_detail">1920 × 1080 · the sharpest picture</string>
+    <string name="resolution_720_detail">1280 × 720 · less load on the network and the projector</string>
+    <string name="picture_frame_rate">Frame rate</string>
+    <!-- %1$d: 30 or 60 -->
+    <string name="frame_rate_value">%1$d frames per second</string>
+    <!-- %1$d: 30 or 60; short form for a summary -->
+    <string name="frame_rate_short">%1$d fps</string>
+    <string name="frame_rate_30_detail">Steady on most Wi-Fi networks</string>
+    <string name="frame_rate_60_detail">Smoother movement; needs a strong Wi-Fi signal</string>
+    <string name="picture_restart_note">Changing the resolution or frame rate restarts AirPlay for a moment.</string>
+    <string name="picture_restart_pending">Takes effect when the connected device disconnects.</string>
+    <string name="picture_fit">Size on screen</string>
+    <string name="fit_fit">Fit</string>
+    <string name="fit_fit_detail">The whole picture, with black bars where needed</string>
+    <string name="fit_fill">Fill</string>
+    <string name="fit_fill_detail">No black bars; the edges of the picture are cut off</string>
 </resources>

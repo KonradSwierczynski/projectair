@@ -17,6 +17,7 @@ import com.projectair.tv.R
 import com.projectair.tv.app
 import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.ui.MainActivity
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -25,19 +26,24 @@ import kotlinx.coroutines.launch
 /**
  * Keeps the AirPlay server alive while the app is not on screen.
  *
- * The server runs for as long as this service does: it starts under the
- * configured device name, restarts when the name changes, and stops when the
- * service is destroyed.
+ * The server runs for as long as this service does: it starts with the
+ * configured device name and picture settings, restarts when they change,
+ * and stops when the service is destroyed.
  */
 class AirPlayService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
         lifecycleScope.launch {
-            app.settings.deviceName
-                .map { SettingsStore.sanitizeDeviceName(it) }
+            combine(
+                app.settings.deviceName.map { SettingsStore.sanitizeDeviceName(it) },
+                app.settings.resolution,
+                app.settings.frameRate,
+            ) { name, resolution, fps ->
+                app.controller.configFor(name, resolution.width, resolution.height, fps)
+            }
                 .distinctUntilChanged()
-                .collect { name -> app.controller.start(app.controller.configFor(name)) }
+                .collect { config -> app.controller.start(config) }
         }
         lifecycleScope.launch {
             app.controller.state

@@ -77,13 +77,19 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         }
     }
 
-    /** The config for [name] and the given picture choices on this projector's panel. */
+    /** The size "automatic" stands for on this projector. */
+    fun autoSize(): Pair<Int, Int> = displayMode().let { ServerConfig.autoSize(it.width, it.height) }
+
+    /**
+     * The config for [name] and the given picture choices on this projector's
+     * panel; a [width] or [height] of 0 means "automatic".
+     */
     fun configFor(name: String, width: Int = 0, height: Int = 0, maxFps: Int = ServerConfig.DEFAULT_MAX_FPS): ServerConfig {
-        val (autoWidth, autoHeight) = displayMode().let { ServerConfig.autoSize(it.width, it.height) }
+        val (autoWidth, autoHeight) = autoSize()
         return ServerConfig(
             name = name,
-            width = if (width > 0) width else autoWidth,
-            height = if (height > 0) height else autoHeight,
+            width = if (width > 0 && height > 0) width else autoWidth,
+            height = if (width > 0 && height > 0) height else autoHeight,
             maxFps = maxFps,
         )
     }
