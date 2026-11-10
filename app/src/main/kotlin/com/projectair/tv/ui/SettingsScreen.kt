@@ -35,6 +35,7 @@ import androidx.tv.material3.Text
 import com.projectair.tv.BuildConfig
 import com.projectair.tv.R
 import com.projectair.tv.core.NativeBridge
+import com.projectair.tv.data.AppLanguage
 import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.service.ServerState
 
@@ -47,6 +48,7 @@ fun SettingsScreen(
     onSetEnabled: (Boolean) -> Unit,
     onSetStartOnBoot: (Boolean) -> Unit,
     onSetAutoOpen: (Boolean) -> Unit,
+    onChooseLanguage: () -> Unit,
     onBack: () -> Unit,
 ) {
     val deviceName by settings.deviceName.collectAsStateWithLifecycle(initialValue = state.deviceName)
@@ -122,6 +124,15 @@ fun SettingsScreen(
                 description = stringResource(R.string.setting_overlay_detail),
                 value = stringResource(R.string.setting_overlay_denied),
                 onClick = { openOverlaySettings(context) },
+            )
+        }
+        if (AppLanguage.isChangeable) {
+            SettingRow(
+                title = stringResource(R.string.setting_language),
+                description = stringResource(R.string.setting_language_detail),
+                value = AppLanguage.current(context)?.let(AppLanguage::displayName)
+                    ?: stringResource(R.string.language_system),
+                onClick = onChooseLanguage,
             )
         }
         SettingRow(

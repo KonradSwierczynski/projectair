@@ -51,6 +51,9 @@
     <string name="setting_overlay">Autoriser l\'affichage au premier plan</string>
     <string name="setting_overlay_detail">Ouvre le réglage système où vous pouvez l\'autoriser</string>
     <string name="setting_overlay_denied">Non autorisé</string>
+    <string name="setting_language">Langue</string>
+    <string name="setting_language_detail">S\'applique uniquement à cette app</string>
+    <string name="language_system">Langue du système</string>
     <string name="setting_about">À propos</string>
     <string name="setting_about_detail">Protocole AirPlay par UxPlay %1$s · GPL-3.0 · sans lien avec Apple</string>
     <string name="name_editor_detail">C\'est le nom que les appareils Apple affichent dans leur liste AirPlay.</string>

@@ -51,6 +51,9 @@
     <string name="setting_overlay">Weergave boven andere apps toestaan</string>
     <string name="setting_overlay_detail">Opent de systeeminstelling waar je dit kunt toestaan</string>
     <string name="setting_overlay_denied">Niet toegestaan</string>
+    <string name="setting_language">Taal</string>
+    <string name="setting_language_detail">Geldt alleen voor deze app</string>
+    <string name="language_system">Systeemtaal</string>
     <string name="setting_about">Info</string>
     <string name="setting_about_detail">AirPlay-protocol door UxPlay %1$s · GPL-3.0 · niet verbonden aan Apple</string>
     <string name="name_editor_detail">Dit is de naam die Apple-apparaten in hun AirPlay-lijst tonen.</string>

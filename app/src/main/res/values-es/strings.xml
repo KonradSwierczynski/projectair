@@ -51,6 +51,9 @@
     <string name="setting_overlay">Permitir mostrarse encima</string>
     <string name="setting_overlay_detail">Abre el ajuste del sistema donde puedes permitirlo</string>
     <string name="setting_overlay_denied">No permitido</string>
+    <string name="setting_language">Idioma</string>
+    <string name="setting_language_detail">Solo se aplica a esta app</string>
+    <string name="language_system">Idioma del sistema</string>
     <string name="setting_about">Acerca de</string>
     <string name="setting_about_detail">Protocolo AirPlay de UxPlay %1$s · GPL-3.0 · sin relación con Apple</string>
     <string name="name_editor_detail">Este es el nombre que los dispositivos Apple muestran en su lista de AirPlay.</string>

@@ -15,7 +15,8 @@ library in an Android TV app.
 - Starts with the projector and restarts itself after an app update
 - Can come to the front by itself when mirroring starts, and step back afterwards
 - Back during mirroring asks whether to disconnect the device
-- English, Polish, German, French, Spanish, Italian and Dutch; follows the system language
+- English, Polish, German, French, Spanish, Italian and Dutch: follows the system language, or
+  choose one under Settings → Language (Android 13 and newer)
 
 ## Status
 
@@ -24,7 +25,7 @@ library in an Android TV app.
 | M0 – toolchain, project scaffold | done |
 | M1 – native core, projector visible on Apple devices | done, verified on the projector |
 | M2 – mirroring with sound | picture and sound confirmed from an iPhone; rotation, reconnects and lip-sync not yet checked |
-| M3 – settings UI | renaming, on/off and restart after an update verified on the projector |
+| M3 – settings UI | renaming, on/off, language choice and restart after an update verified on the projector |
 
 Not yet verified on the projector: starting at boot (needs a projector restart), opening
 automatically when mirroring starts, and the stop-mirroring dialog.

@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, SETTINGS, NAME_EDITOR }
+    private enum class Screen { HOME, SETTINGS, NAME_EDITOR, LANGUAGE }
 
     /** True while the app is on screen only because a device started mirroring. */
     private var autoOpened = false
@@ -73,8 +73,11 @@ class MainActivity : ComponentActivity() {
                         onSetAutoOpen = { enabled ->
                             lifecycleScope.launch { app.settings.setAutoOpen(enabled) }
                         },
+                        onChooseLanguage = { screen = Screen.LANGUAGE },
                         onBack = { screen = Screen.HOME },
                     )
+
+                    screen == Screen.LANGUAGE -> LanguageScreen(onDone = { screen = Screen.SETTINGS })
 
                     screen == Screen.NAME_EDITOR -> {
                         val name by app.settings.deviceName.collectAsStateWithLifecycle(initialValue = null)

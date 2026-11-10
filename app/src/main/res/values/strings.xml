@@ -66,6 +66,9 @@
     <string name="setting_overlay">Allow appearing on top</string>
     <string name="setting_overlay_detail">Opens the system setting where you can allow it</string>
     <string name="setting_overlay_denied">Not allowed</string>
+    <string name="setting_language">Language</string>
+    <string name="setting_language_detail">Used for this app only</string>
+    <string name="language_system">System language</string>
     <string name="setting_about">About</string>
     <!-- %1$s: UxPlay version number -->
     <string name="setting_about_detail">AirPlay protocol by UxPlay %1$s · GPL-3.0 · not affiliated with Apple</string>

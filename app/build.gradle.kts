@@ -15,7 +15,7 @@ android {
         // platform behaviour identical to what was tested there.
         targetSdk = 34
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
 
         ndk {
             // MediaTek TV chips often run a 32-bit userspace on a 64-bit CPU
