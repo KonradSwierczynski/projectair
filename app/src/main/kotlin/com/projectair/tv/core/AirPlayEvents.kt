@@ -69,4 +69,14 @@ interface AirPlayEvents {
     fun onProgress(start: Long, current: Long, end: Long)
 
     fun onRemoteControlId(dacpId: String, activeRemote: String)
+
+    /**
+     * A line of UxPlay's own log. [level] is syslog-style: 3 = error,
+     * 4 = warning, 6 = info, 7 = debug. [message] is UTF-8 text.
+     *
+     * Unlike the other events this can also arrive on the thread that is
+     * inside a [NativeBridge] call (creating or destroying a server, for
+     * example), so it must not wait for that thread.
+     */
+    fun onLog(level: Int, message: ByteArray)
 }

@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, SETTINGS, NAME_EDITOR, LANGUAGE, PICTURE }
+    private enum class Screen { HOME, SETTINGS, NAME_EDITOR, LANGUAGE, PICTURE, DIAGNOSTICS }
 
     /** True while the app is on screen only because a device started mirroring. */
     private var autoOpened = false
@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onChooseLanguage = { screen = Screen.LANGUAGE },
                         onOpenPicture = { screen = Screen.PICTURE },
+                        onOpenDiagnostics = { screen = Screen.DIAGNOSTICS },
                         onBack = { screen = Screen.HOME },
                     )
 
@@ -98,6 +99,13 @@ class MainActivity : ComponentActivity() {
                         onSetFit = { value -> lifecycleScope.launch { app.settings.setPictureFit(value) } },
                         onAdjustLipSync = { delta -> lifecycleScope.launch { app.settings.adjustLipSyncMs(delta) } },
                         onResetLipSync = { lifecycleScope.launch { app.settings.setLipSyncMs(LipSync.DEFAULT) } },
+                        onBack = { screen = Screen.SETTINGS },
+                    )
+
+                    screen == Screen.DIAGNOSTICS -> DiagnosticsScreen(
+                        state = state,
+                        controller = app.controller,
+                        settings = app.settings,
                         onBack = { screen = Screen.SETTINGS },
                     )
 

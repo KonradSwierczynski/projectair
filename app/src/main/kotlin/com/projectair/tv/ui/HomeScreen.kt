@@ -236,10 +236,10 @@ private const val SEPARATOR = "  ·  "
 private fun formatTime(timeMs: Long): String =
     DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(timeMs))
 
-private class LocalNetwork(@param:StringRes val type: Int, val address: String)
+internal class LocalNetwork(@param:StringRes val type: Int, val address: String)
 
 /** The active network and the projector's IPv4 address on it, or null when offline. */
-private fun localNetwork(context: Context): LocalNetwork? {
+internal fun localNetwork(context: Context): LocalNetwork? {
     val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return null
     val network = connectivity.activeNetwork ?: return null
     val address = connectivity.getLinkProperties(network)

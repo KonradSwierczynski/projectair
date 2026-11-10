@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
-import android.util.Log
+import com.projectair.tv.diagnostics.EventLog
 
 /** One DNS-SD service to announce on the local network. */
 data class MdnsService(
@@ -46,28 +46,28 @@ class NsdAdvertiser(context: Context) {
             }
             val listener = object : NsdManager.RegistrationListener {
                 override fun onServiceRegistered(registered: NsdServiceInfo) {
-                    Log.i(TAG, "${service.type} registered as \"${registered.serviceName}\"")
+                    EventLog.i("${service.type} registered as \"${registered.serviceName}\"")
                     onRegistered(service.type, registered.serviceName)
                 }
 
                 override fun onRegistrationFailed(failed: NsdServiceInfo, errorCode: Int) {
-                    Log.e(TAG, "${service.type} registration failed: $errorCode")
+                    EventLog.e("${service.type} registration failed: $errorCode")
                     onFailed(service.type, errorCode)
                 }
 
                 override fun onServiceUnregistered(unregistered: NsdServiceInfo) {
-                    Log.i(TAG, "${service.type} unregistered")
+                    EventLog.i("${service.type} unregistered")
                 }
 
                 override fun onUnregistrationFailed(failed: NsdServiceInfo, errorCode: Int) {
-                    Log.w(TAG, "${service.type} unregistration failed: $errorCode")
+                    EventLog.w("${service.type} unregistration failed: $errorCode")
                 }
             }
             try {
                 nsdManager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
                 registrations += listener
             } catch (e: RuntimeException) {
-                Log.e(TAG, "${service.type} could not be registered", e)
+                EventLog.e("${service.type} could not be registered", e)
                 onFailed(service.type, NsdManager.FAILURE_INTERNAL_ERROR)
             }
         }
@@ -98,6 +98,5 @@ class NsdAdvertiser(context: Context) {
     companion object {
         const val TYPE_AIRPLAY = "_airplay._tcp"
         const val TYPE_RAOP = "_raop._tcp"
-        private const val TAG = "ProjectAIR"
     }
 }

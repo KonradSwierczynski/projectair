@@ -149,4 +149,33 @@
     <string name="stats_dropped_value">picture %1$d · sound %2$d</string>
     <string name="stats_sound">Sound</string>
     <string name="stats_hint">◀ ▶ lip sync · OK hides this panel</string>
+
+    <!-- Diagnostics screen. ▲ ▼ are the up / down keys of the remote. -->
+    <string name="setting_diagnostics">Diagnostics</string>
+    <string name="setting_diagnostics_detail">Device and decoder details, recent log, save a report</string>
+    <string name="diag_save">Save report</string>
+    <!-- %1$s: full path of the saved file -->
+    <string name="diag_saved">Saved to %1$s</string>
+    <string name="diag_save_failed">The report could not be saved.</string>
+    <string name="diag_log">Recent log</string>
+    <string name="diag_log_empty">Nothing logged yet.</string>
+    <string name="diag_scroll_hint">Select a panel and use ▲ ▼ to scroll</string>
+    <string name="diag_state">State</string>
+    <string name="diag_app">App</string>
+    <string name="diag_engine">AirPlay engine</string>
+    <string name="diag_system">System</string>
+    <string name="diag_model">Model</string>
+    <string name="diag_abi">Processor</string>
+    <!-- %1$s: ABI the app runs as, e.g. armeabi-v7a; %2$d: 32 or 64; %3$s: list of ABIs the device supports -->
+    <string name="diag_abi_value">%1$s, %2$d-bit app · device: %3$s</string>
+    <string name="diag_video_decoder">Video decoder</string>
+    <string name="diag_audio_decoder">Sound decoder</string>
+    <!-- %1$s: name of the decoder the system would pick -->
+    <string name="diag_decoder_unused">%1$s (not used yet)</string>
+    <string name="diag_decoder_none">None found</string>
+    <string name="diag_port">Port</string>
+    <string name="diag_device_id">Device ID</string>
+    <string name="diag_perm_overlay">Appear on top</string>
+    <string name="diag_perm_notifications">Notifications</string>
+    <string name="diag_allowed">Allowed</string>
 </resources>

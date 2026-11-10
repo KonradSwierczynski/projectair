@@ -54,6 +54,7 @@ fun SettingsScreen(
     onSetAutoOpen: (Boolean) -> Unit,
     onChooseLanguage: () -> Unit,
     onOpenPicture: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
     onBack: () -> Unit,
 ) {
     val deviceName by settings.deviceName.collectAsStateWithLifecycle(initialValue = state.deviceName)
@@ -152,6 +153,12 @@ fun SettingsScreen(
                 onClick = onChooseLanguage,
             )
         }
+        SettingRow(
+            title = stringResource(R.string.setting_diagnostics),
+            description = stringResource(R.string.setting_diagnostics_detail),
+            value = "",
+            onClick = onOpenDiagnostics,
+        )
         SettingRow(
             title = stringResource(R.string.setting_about),
             description = stringResource(R.string.setting_about_detail, NativeBridge.UXPLAY_VERSION),

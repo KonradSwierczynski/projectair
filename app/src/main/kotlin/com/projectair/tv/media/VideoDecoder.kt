@@ -4,8 +4,8 @@ import android.graphics.SurfaceTexture
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.os.Build
-import android.util.Log
 import android.view.Surface
+import com.projectair.tv.diagnostics.EventLog
 import java.nio.ByteBuffer
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
@@ -61,6 +61,11 @@ class VideoDecoder(
     val framesRendered = AtomicLong()
     val packetsDropped = AtomicLong()
 
+    /** Name of the platform decoder last started, for diagnostics; null until one was. */
+    @Volatile
+    var decoderName: String? = null
+        private set
+
     /** Size announced by the sender; only used as a hint when configuring the decoder. */
     fun setSizeHint(width: Int, height: Int) {
         if (width > 0 && height > 0) {
@@ -83,7 +88,7 @@ class VideoDecoder(
         // apply a little back-pressure on the network thread before giving up.
         if (!queue.offer(packet, OFFER_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
             packetsDropped.incrementAndGet()
-            Log.w(TAG, "video queue full, dropping a packet")
+            EventLog.w("video queue full, dropping a packet")
         }
     }
 
@@ -102,7 +107,7 @@ class VideoDecoder(
             } catch (e: RuntimeException) {
                 // This decoder cannot switch surfaces: drop it. The picture
                 // returns with the next keyframe.
-                Log.w(TAG, "decoder could not switch surfaces, restarting it", e)
+                EventLog.w("decoder could not switch surfaces, restarting it", e)
                 releaseCodecLocked()
             }
         }
@@ -171,7 +176,7 @@ class VideoDecoder(
                 synchronized(codecLock) { drainOutputLocked() }
             }
         } catch (e: RuntimeException) {
-            Log.e(TAG, "video decoder stopped unexpectedly", e)
+            EventLog.e("video decoder stopped unexpectedly", e)
         } finally {
             delayLine.clear()
             synchronized(codecLock) { releaseCodecLocked() }
@@ -219,14 +224,15 @@ class VideoDecoder(
             try {
                 created.configure(format, screenSurface ?: placeholderSurface(), null, 0)
                 created.start()
-                Log.i(TAG, "video decoder ${created.name} started (${hintWidth}x$hintHeight hint)")
+                decoderName = created.name
+                EventLog.i("video decoder ${created.name} started (${hintWidth}x$hintHeight hint)")
                 created
             } catch (e: RuntimeException) {
                 created.release()
                 throw e
             }
         } catch (e: Exception) {
-            Log.e(TAG, "could not start a video decoder", e)
+            EventLog.e("could not start a video decoder", e)
             null
         }
     }
@@ -238,14 +244,14 @@ class VideoDecoder(
             val index = try {
                 activeCodec.dequeueInputBuffer(INPUT_TIMEOUT_US)
             } catch (e: IllegalStateException) {
-                Log.e(TAG, "video decoder failed while waiting for input", e)
+                EventLog.e("video decoder failed while waiting for input", e)
                 releaseCodecLocked()
                 return false
             }
             if (index >= 0) {
                 val buffer = activeCodec.getInputBuffer(index)
                 if (buffer == null || buffer.capacity() < packet.data.size) {
-                    Log.w(TAG, "video packet of ${packet.data.size} bytes does not fit the decoder input")
+                    EventLog.w("video packet of ${packet.data.size} bytes does not fit the decoder input")
                     activeCodec.queueInputBuffer(index, 0, 0, packet.ptsUs, 0)
                     return false
                 }
@@ -279,7 +285,7 @@ class VideoDecoder(
                 }
             }
         } catch (e: IllegalStateException) {
-            Log.e(TAG, "video decoder failed while producing output", e)
+            EventLog.e("video decoder failed while producing output", e)
             releaseCodecLocked()
             waitingForKeyframe = true
         }
@@ -295,7 +301,7 @@ class VideoDecoder(
             width = format.getInteger(KEY_CROP_RIGHT) - format.getInteger(KEY_CROP_LEFT) + 1
             height = format.getInteger(KEY_CROP_BOTTOM) - format.getInteger(KEY_CROP_TOP) + 1
         }
-        Log.i(TAG, "video picture size ${width}x$height")
+        EventLog.i("video picture size ${width}x$height")
         if (width > 0 && height > 0) onVideoSize(width, height)
     }
 
@@ -328,7 +334,6 @@ class VideoDecoder(
     }
 
     private companion object {
-        const val TAG = "ProjectAIR"
         const val MIME_H264 = "video/avc"
         const val MAX_QUEUED_PACKETS = 180
         const val OFFER_TIMEOUT_MS = 100L

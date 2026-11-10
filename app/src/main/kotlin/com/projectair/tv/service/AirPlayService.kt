@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.provider.Settings
-import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -16,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import com.projectair.tv.R
 import com.projectair.tv.app
 import com.projectair.tv.data.SettingsStore
+import com.projectair.tv.diagnostics.EventLog
 import com.projectair.tv.ui.MainActivity
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -65,7 +65,7 @@ class AirPlayService : LifecycleService() {
         // Android only lets a background service open a screen for apps that
         // may appear on top of others.
         if (!Settings.canDrawOverlays(this)) {
-            Log.w(TAG, "mirroring started, but the app may not appear on top of other apps")
+            EventLog.w("mirroring started, but the app may not appear on top of other apps")
             return
         }
         val intent = Intent(this, MainActivity::class.java)
@@ -74,7 +74,7 @@ class AirPlayService : LifecycleService() {
         try {
             startActivity(intent)
         } catch (e: RuntimeException) {
-            Log.e(TAG, "could not open the mirroring screen", e)
+            EventLog.e("could not open the mirroring screen", e)
         }
     }
 
@@ -120,7 +120,6 @@ class AirPlayService : LifecycleService() {
     }
 
     companion object {
-        private const val TAG = "ProjectAIR"
         private const val CHANNEL_ID = "airplay"
         private const val NOTIFICATION_ID = 1
 

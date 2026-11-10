@@ -3,7 +3,6 @@ package com.projectair.tv.service
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.SystemClock
-import android.util.Log
 import android.view.Display
 import android.view.Surface
 import com.projectair.tv.R
@@ -11,6 +10,7 @@ import com.projectair.tv.core.AirPlayEvents
 import com.projectair.tv.core.NativeBridge
 import com.projectair.tv.data.Identity
 import com.projectair.tv.data.LipSync
+import com.projectair.tv.diagnostics.EventLog
 import com.projectair.tv.discovery.MdnsService
 import com.projectair.tv.discovery.NsdAdvertiser
 import com.projectair.tv.media.AudioPlayer
@@ -85,6 +85,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
                 return@execute
             }
             if (handle != 0L && sessionActive()) {
+                EventLog.i("new settings wait until the connected device has left")
                 setPendingConfig(config)
                 return@execute
             }
@@ -122,7 +123,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     fun disconnectClient() {
         executor.execute {
             if (handle != 0L && sessionActive()) {
-                Log.i(TAG, "disconnecting the client")
+                EventLog.i("disconnecting the client")
                 NativeBridge.nativeResetConnections(handle)
                 openConnections.set(0)
                 endSession()
@@ -159,10 +160,18 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         }
     }
 
+    /** Names of the platform video and audio decoders last used, for diagnostics. */
+    val videoDecoderName: String?
+        get() = videoDecoder.decoderName
+
+    val audioDecoderName: String?
+        get() = audioPlayer.decoderName
+
     /** Applies a lip-sync shift (see [com.projectair.tv.data.LipSync]); safe from any thread, even mid-stream. */
     fun setLipSync(ms: Int) {
         videoDecoder.setDelayMs(LipSync.videoDelayMs(ms))
         audioPlayer.setDelayMs(LipSync.audioDelayMs(ms))
+        EventLog.i("lip sync ${ms} ms")
     }
 
     /**
@@ -192,7 +201,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
                 NATIVE_DEBUG_LOG,
             )
         } catch (e: UnsatisfiedLinkError) {
-            Log.e(TAG, "native library could not be loaded", e)
+            EventLog.e("native library could not be loaded", e)
             0L
         }
         if (newHandle == 0L) {
@@ -213,7 +222,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         handle = newHandle
         runningConfig = config
         _state.update { it.copy(port = port, startedAtMs = System.currentTimeMillis(), config = config) }
-        Log.i(TAG, "server \"$deviceName\" listening on port $port (${config.width}x${config.height}, " +
+        EventLog.i("server \"$deviceName\" listening on port $port (${config.width}x${config.height}, " +
             "up to ${config.maxFps} fps, panel ${refreshRate} Hz)")
 
         val raopName = NativeBridge.nativeGetRaopServiceName(newHandle)
@@ -238,7 +247,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
             },
             onFailed = { type, errorCode ->
                 if (myGeneration == generation) {
-                    Log.e(TAG, "could not announce $type")
+                    EventLog.e("could not announce $type")
                     fail(appContext.getString(R.string.error_announce, errorCode))
                 }
             },
@@ -252,7 +261,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
             NativeBridge.nativeStop(handle)
             NativeBridge.nativeDestroy(handle)
             handle = 0L
-            Log.i(TAG, "server stopped")
+            EventLog.i("server stopped")
         }
         stopMedia()
         runningConfig = null
@@ -260,7 +269,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     }
 
     private fun fail(message: String) {
-        Log.e(TAG, message)
+        EventLog.e(message)
         _state.update { it.copy(phase = Phase.ERROR, error = message) }
     }
 
@@ -307,7 +316,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     }
 
     override fun onConnectionReset(reason: Int) {
-        Log.w(TAG, "connection reset (reason $reason)")
+        EventLog.w("connection reset (reason $reason)")
         // must not run on the calling thread: the reset joins UxPlay's threads
         executor.execute {
             if (handle != 0L) {
@@ -321,7 +330,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     override fun onConnectionFeedback() = Unit
 
     override fun onClientRequest(deviceId: String, model: String, name: String): Boolean {
-        Log.i(TAG, "session request from \"$name\" ($model, $deviceId)")
+        EventLog.i("session request from \"$name\" ($model, $deviceId)")
         videoFrames.set(0)
         videoBytes.set(0)
         audioFrames.set(0)
@@ -337,10 +346,11 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     }
 
     override fun onDisplayPin(pin: String) {
-        Log.i(TAG, "PIN requested (PIN pairing is not enabled yet)")
+        EventLog.i("PIN requested (PIN pairing is not enabled yet)")
     }
 
     override fun onMirrorRunning(running: Boolean) {
+        EventLog.i(if (running) "mirroring started" else "mirroring stopped")
         if (!running) videoDecoder.stop()
         _state.update {
             when {
@@ -363,7 +373,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         // frame; until then this is the best guess for the layout.
         val w = (if (width > 0) width else sourceWidth).roundToInt()
         val h = (if (height > 0) height else sourceHeight).roundToInt()
-        Log.i(TAG, "sender video size ${w}x$h (source ${sourceWidth.roundToInt()}x${sourceHeight.roundToInt()})")
+        EventLog.i("sender video size ${w}x$h (source ${sourceWidth.roundToInt()}x${sourceHeight.roundToInt()})")
         videoDecoder.setSizeHint(w, h)
         if (w > 0 && h > 0) {
             _state.update { it.copy(stream = it.stream.copy(width = w, height = h)) }
@@ -377,7 +387,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     }
 
     override fun onVideoReset(type: Int) {
-        Log.i(TAG, "video reset (type $type)")
+        EventLog.i("video reset (type $type)")
         videoDecoder.stop()
     }
 
@@ -422,6 +432,10 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
 
     override fun onRemoteControlId(dacpId: String, activeRemote: String) = Unit
 
+    override fun onLog(level: Int, message: ByteArray) {
+        EventLog.uxplay(level, String(message, Charsets.UTF_8))
+    }
+
     /** Copies the frame counters and the rates of the last second into the state; runs once a second. */
     private fun publishStreamStats() {
         if (resetRates) {
@@ -458,7 +472,6 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     }
 
     private companion object {
-        const val TAG = "ProjectAIR"
         const val PREFERRED_PORT = 7000
         const val STATS_INTERVAL_MS = 1000L
 

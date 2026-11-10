@@ -41,6 +41,7 @@ typedef struct {
     jmethodID on_cover_art;
     jmethodID on_progress;
     jmethodID on_remote_control_id;
+    jmethodID on_log;
 } callback_ctx_t;
 
 /* Must be called once (from JNI_OnLoad) before any callback can fire. */
@@ -49,6 +50,12 @@ void raop_callbacks_set_vm(JavaVM *vm);
 /* Resolves the Kotlin methods; returns 0 on success, -1 if one is missing. */
 int raop_callbacks_init(callback_ctx_t *ctx, JNIEnv *env, jobject events);
 void raop_callbacks_destroy(callback_ctx_t *ctx, JNIEnv *env);
+
+/*
+ * Forwards one line of UxPlay's log to AirPlayEvents.onLog. Safe on any
+ * thread, including a Java thread that is inside a JNI call.
+ */
+void raop_callbacks_log(callback_ctx_t *ctx, int level, const char *msg);
 
 /* Fills every slot of the callback table, with ctx as the callback argument. */
 void raop_callbacks_fill(raop_callbacks_t *callbacks, callback_ctx_t *ctx);

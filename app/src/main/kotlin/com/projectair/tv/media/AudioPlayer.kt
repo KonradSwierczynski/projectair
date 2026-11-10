@@ -6,7 +6,7 @@ import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
-import android.util.Log
+import com.projectair.tv.diagnostics.EventLog
 import java.nio.ByteBuffer
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
@@ -56,12 +56,17 @@ class AudioPlayer {
     val framesPlayed = AtomicLong()
     val framesDropped = AtomicLong()
 
+    /** Name of the platform decoder last started, for diagnostics; null until one was. */
+    @Volatile
+    var decoderName: String? = null
+        private set
+
     /** Queues one compressed frame. [ct] is the AirPlay compression type. */
     fun submit(data: ByteArray, ct: Int) {
         if (ct != CT_AAC_ELD) {
             if (!warnedUnsupported) {
                 warnedUnsupported = true
-                Log.w(TAG, "audio compression type $ct is not supported yet")
+                EventLog.w("audio compression type $ct is not supported yet")
             }
             return
         }
@@ -183,7 +188,7 @@ class AudioPlayer {
                 drain(codec, output, info)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "audio player stopped unexpectedly", e)
+            EventLog.e("audio player stopped unexpectedly", e)
         } finally {
             delayLine.clear()
             track = null
@@ -232,7 +237,8 @@ class AudioPlayer {
             codec.release()
             throw e
         }
-        Log.i(TAG, "audio decoder ${codec.name} started")
+        decoderName = codec.name
+        EventLog.i("audio decoder ${codec.name} started")
         return codec
     }
 
@@ -263,7 +269,6 @@ class AudioPlayer {
     }
 
     private companion object {
-        const val TAG = "ProjectAIR"
         const val CT_AAC_ELD = 8
         const val SAMPLE_RATE = 44100
         const val CHANNELS = 2

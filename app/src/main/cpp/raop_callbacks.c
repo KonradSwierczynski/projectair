@@ -157,6 +157,7 @@ raop_callbacks_init(callback_ctx_t *ctx, JNIEnv *env, jobject events)
     METHOD(on_cover_art, "onCoverArt", "([B)V")
     METHOD(on_progress, "onProgress", "(JJJ)V")
     METHOD(on_remote_control_id, "onRemoteControlId", "(Ljava/lang/String;Ljava/lang/String;)V")
+    METHOD(on_log, "onLog", "(I[B)V")
 #undef METHOD
     (*env)->DeleteLocalRef(env, cls);
 
@@ -172,6 +173,35 @@ raop_callbacks_destroy(callback_ctx_t *ctx, JNIEnv *env)
         (*env)->DeleteGlobalRef(env, ctx->events);
         ctx->events = NULL;
     }
+}
+
+/* --- log --- */
+
+/* Longer lines (hex dumps of parameter sets) are cut; the ring buffer cuts them anyway. */
+#define MAX_LOG_LINE 4096
+
+void
+raop_callbacks_log(callback_ctx_t *ctx, int level, const char *msg)
+{
+    if (!ctx || !ctx->events || !ctx->on_log || !msg) return;
+    JNIEnv *env = get_env();
+    if (!env) return;
+    /* On a Java thread that is inside a JNI call an exception may be pending;
+       calling into Java then is not allowed, and it is not ours to clear. */
+    if ((*env)->ExceptionCheck(env)) return;
+    size_t len = strlen(msg);
+    if (len == 0) return;
+    if (len > MAX_LOG_LINE) len = MAX_LOG_LINE;
+    /* bytes rather than a jstring: NewStringUTF aborts on text that is not
+       modified UTF-8, and log lines can contain anything */
+    jbyteArray array = new_bytes(env, msg, (int) len);
+    if (!array) {
+        clear_exception(env);
+        return;
+    }
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_log, (jint) level, array);
+    clear_exception(env);
+    (*env)->DeleteLocalRef(env, array);
 }
 
 /* --- connection --- */

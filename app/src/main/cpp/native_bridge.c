@@ -44,10 +44,14 @@ from_handle(jlong handle)
     return (server_t *) (intptr_t) handle;
 }
 
+/*
+ * UxPlay's log. Runs on whichever thread logs: UxPlay's own, or the Kotlin
+ * controller thread while it is inside nativeCreate / nativeStop /
+ * nativeDestroy. cls is the server's callback_ctx_t.
+ */
 static void
 log_callback(void *cls, int level, const char *msg)
 {
-    (void) cls;
     int priority = ANDROID_LOG_DEBUG;
     if (level <= LOGGER_ERR) {
         priority = ANDROID_LOG_ERROR;
@@ -57,6 +61,9 @@ log_callback(void *cls, int level, const char *msg)
         priority = ANDROID_LOG_INFO;
     }
     __android_log_print(priority, TAG, "[uxplay] %s", msg);
+    /* the sender's heartbeat every two seconds would crowd out everything else */
+    if (msg && strstr(msg, "feedback")) return;
+    raop_callbacks_log((callback_ctx_t *) cls, level, msg);
 }
 
 static void
@@ -124,7 +131,7 @@ Java_com_projectair_tv_core_NativeBridge_nativeCreate(JNIEnv *env, jobject thiz,
         } else if (!(server->raop = raop_init(&server->callbacks))) {
             LOGE("raop_init failed");
         } else {
-            raop_set_log_callback(server->raop, log_callback, NULL);
+            raop_set_log_callback(server->raop, log_callback, &server->cb);
             raop_set_log_level(server->raop, debug_log ? LOGGER_DEBUG : LOGGER_INFO);
             if (raop_init2(server->raop, nohold ? 1 : 0, device_id, key_file_c) != 0) {
                 LOGE("raop_init2 failed");

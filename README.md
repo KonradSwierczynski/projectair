@@ -15,6 +15,11 @@ library in an Android TV app.
 - Starts with the projector and restarts itself after an app update
 - Can come to the front by itself when mirroring starts, and step back afterwards
 - Back during mirroring asks whether to disconnect the device
+- Picture settings: resolution (automatic / 1080p / 720p), 30 or 60 frames per second, fit or
+  fill the screen
+- Lip-sync adjustment for speakers that play the sound late, also while watching
+- OK during mirroring shows the stream's details (frame rates, bitrate, dropped frames)
+- Diagnostics screen with device and decoder details and the recent log; saves a report file
 - English, Polish, German, French, Spanish, Italian and Dutch: follows the system language, or
   choose one under Settings → Language (Android 13 and newer)
 
@@ -92,6 +97,7 @@ app/src/main/kotlin/com/projectair/tv/
   core/                      JNI bridge and event interface
   service/                   foreground service, server controller, state model
   discovery/                 network announcement (NsdManager)
+  diagnostics/               log ring buffer and diagnostics report
   media/                     video decoder and audio player
   data/                      settings and device identity
   ui/                        Compose for TV screens

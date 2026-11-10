@@ -3,8 +3,8 @@ package com.projectair.tv.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import com.projectair.tv.app
+import com.projectair.tv.diagnostics.EventLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -29,12 +29,12 @@ class BootReceiver : BroadcastReceiver() {
                 val wanted = settings.airPlayEnabled.first() &&
                     (afterUpdate || settings.startOnBoot.first())
                 if (wanted) {
-                    Log.i(TAG, "starting the receiver (${intent.action})")
+                    EventLog.i("starting the receiver (${intent.action})")
                     AirPlayService.start(context)
                 }
             } catch (e: RuntimeException) {
                 // e.g. the system refused a background start
-                Log.e(TAG, "could not start the receiver from ${intent.action}", e)
+                EventLog.e("could not start the receiver from ${intent.action}", e)
             } finally {
                 pending.finish()
             }
@@ -42,7 +42,6 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     private companion object {
-        const val TAG = "ProjectAIR"
 
         /** Sent instead of BOOT_COMPLETED by some TV firmware when waking from standby. */
         const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
