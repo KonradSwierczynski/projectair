@@ -15,6 +15,8 @@ import com.projectair.tv.discovery.MdnsService
 import com.projectair.tv.discovery.NsdAdvertiser
 import com.projectair.tv.media.AudioPlayer
 import com.projectair.tv.media.VideoDecoder
+import java.io.IOException
+import java.net.ServerSocket
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -212,7 +214,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         val refreshRate = displayMode().refreshRate
         NativeBridge.nativeSetDisplay(newHandle, config.width, config.height, refreshRate, config.maxFps)
 
-        val port = NativeBridge.nativeStart(newHandle, PREFERRED_PORT)
+        val port = NativeBridge.nativeStart(newHandle, if (portIsFree(PREFERRED_PORT)) PREFERRED_PORT else 0)
         if (port < 0) {
             NativeBridge.nativeDestroy(newHandle)
             fail(appContext.getString(R.string.error_listener))
@@ -470,6 +472,18 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
             )
         }
     }
+
+    /**
+     * Whether [port] can be bound right now. Another AirPlay receiver on the
+     * projector may already hold the usual port; asking first avoids an
+     * alarming error line in UxPlay's log for what is a normal situation.
+     */
+    private fun portIsFree(port: Int): Boolean =
+        try {
+            ServerSocket(port).use { true }
+        } catch (e: IOException) {
+            false
+        }
 
     private companion object {
         const val PREFERRED_PORT = 7000

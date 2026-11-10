@@ -220,7 +220,8 @@ Java_com_projectair_tv_core_NativeBridge_nativeStart(JNIEnv *env, jobject thiz, 
     server_t *server = from_handle(handle);
     if (!server || !server->raop || !server->dnssd) return -1;
 
-    int bound = start_httpd(server, (unsigned short) (port > 0 ? port : DEFAULT_PORT));
+    /* 0 lets the system pick a free port; a negative value means "the usual one" */
+    int bound = start_httpd(server, (unsigned short) (port >= 0 ? port : DEFAULT_PORT));
     if (bound < 0) {
         LOGE("could not start the AirPlay listener");
         return -1;

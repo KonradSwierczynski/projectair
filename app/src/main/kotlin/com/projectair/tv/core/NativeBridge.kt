@@ -33,7 +33,10 @@ object NativeBridge {
 
     external fun nativeSetInitialVolume(handle: Long, volumeDb: Float)
 
-    /** Returns the bound TCP port, or -1 on failure. */
+    /**
+     * Starts listening on [port], or on a free port chosen by the system when
+     * it is 0. Returns the bound TCP port, or -1 on failure.
+     */
     external fun nativeStart(handle: Long, port: Int): Int
 
     /** Drops all client connections and reopens the listener. Returns the port, or -1. */
