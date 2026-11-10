@@ -43,6 +43,12 @@ data class StreamInfo(
     val audioCodec: String? = null,
     val audioFrames: Long = 0,
     val audioFramesDropped: Long = 0,
+    /** Video packets received in the last second. */
+    val receivedFps: Int = 0,
+    /** Frames shown in the last second. */
+    val shownFps: Int = 0,
+    /** Video data received in the last second, in kbit/s. */
+    val bitrateKbps: Long = 0,
 )
 
 /** Snapshot of the receiver, observed by the UI. */

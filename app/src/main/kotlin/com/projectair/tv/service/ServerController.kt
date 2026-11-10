@@ -16,8 +16,10 @@ import com.projectair.tv.discovery.NsdAdvertiser
 import com.projectair.tv.media.AudioPlayer
 import com.projectair.tv.media.VideoDecoder
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,7 +57,21 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     private val videoFrames = AtomicLong()
     private val videoBytes = AtomicLong()
     private val audioFrames = AtomicLong()
-    private val lastStatsPublishMs = AtomicLong()
+
+    // Only touched on the stats thread.
+    private val receivedRate = RateMeter()
+    private val shownRate = RateMeter()
+    private val byteRate = RateMeter()
+
+    @Volatile
+    private var resetRates = false
+
+    init {
+        // A timer rather than the packet callbacks: a sender showing a still
+        // screen sends almost nothing, and the rates must still drop to zero.
+        Executors.newSingleThreadScheduledExecutor { Thread(it, "stream-stats").apply { isDaemon = true } }
+            .scheduleWithFixedDelay(::publishStreamStats, STATS_INTERVAL_MS, STATS_INTERVAL_MS, TimeUnit.MILLISECONDS)
+    }
 
     /**
      * Starts the server with [config], or restarts it if it runs with another
@@ -309,6 +325,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         videoFrames.set(0)
         videoBytes.set(0)
         audioFrames.set(0)
+        resetRates = true
         _state.update {
             it.copy(
                 phase = if (it.phase == Phase.MIRRORING) Phase.MIRRORING else Phase.CONNECTED,
@@ -357,7 +374,6 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         videoFrames.incrementAndGet()
         videoBytes.addAndGet(data.size.toLong())
         if (!h265) videoDecoder.submit(data, ntpTimeNs)
-        publishStreamStats()
     }
 
     override fun onVideoReset(type: Int) {
@@ -384,7 +400,6 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     override fun onAudioData(data: ByteArray, ct: Int, ntpTimeNs: Long, sequence: Int) {
         audioFrames.incrementAndGet()
         audioPlayer.submit(data, ct)
-        publishStreamStats()
     }
 
     override fun onAudioFlush() {
@@ -407,20 +422,36 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
 
     override fun onRemoteControlId(dacpId: String, activeRemote: String) = Unit
 
-    /** Copies the frame counters into the state at most once a second. */
+    /** Copies the frame counters and the rates of the last second into the state; runs once a second. */
     private fun publishStreamStats() {
+        if (resetRates) {
+            resetRates = false
+            receivedRate.reset()
+            shownRate.reset()
+            byteRate.reset()
+        }
+        if (!sessionActive()) return
         val now = SystemClock.elapsedRealtime()
-        val last = lastStatsPublishMs.get()
-        if (now - last < STATS_INTERVAL_MS || !lastStatsPublishMs.compareAndSet(last, now)) return
+        val received = videoFrames.get()
+        val bytes = videoBytes.get()
+        val shown = videoDecoder.framesRendered.get()
+        val receivedFps = receivedRate.update(received, now)
+        val shownFps = shownRate.update(shown, now)
+        val bitsPerSecond = byteRate.update(bytes, now) * 8
         _state.update {
+            // the session may have ended since the check above
+            if (it.phase != Phase.CONNECTED && it.phase != Phase.MIRRORING) return@update it
             it.copy(
                 stream = it.stream.copy(
-                    videoFrames = videoFrames.get(),
-                    videoBytes = videoBytes.get(),
+                    videoFrames = received,
+                    videoBytes = bytes,
                     audioFrames = audioFrames.get(),
-                    framesRendered = videoDecoder.framesRendered.get(),
+                    framesRendered = shown,
                     videoPacketsDropped = videoDecoder.packetsDropped.get(),
                     audioFramesDropped = audioPlayer.framesDropped.get(),
+                    receivedFps = receivedFps.roundToInt(),
+                    shownFps = shownFps.roundToInt(),
+                    bitrateKbps = (bitsPerSecond / 1000).roundToLong(),
                 ),
             )
         }

@@ -94,4 +94,15 @@
     <string name="lip_sync_none">Keine Verschiebung</string>
     <string name="lip_sync_picture_later">Bild %1$d ms später</string>
     <string name="lip_sync_sound_later">Ton %1$d ms später</string>
+    <string name="stats_device">Gerät</string>
+    <string name="stats_video">Bild</string>
+    <string name="stats_requested">Angefordert</string>
+    <string name="stats_requested_value">%1$d × %2$d, bis %3$d fps</string>
+    <string name="stats_fps_value">%1$d empfangen · %2$d angezeigt pro Sekunde</string>
+    <string name="stats_bitrate">Bitrate</string>
+    <string name="stats_bitrate_value">%1$s Mbit/s</string>
+    <string name="stats_dropped">Verworfen</string>
+    <string name="stats_dropped_value">Bild %1$d · Ton %2$d</string>
+    <string name="stats_sound">Ton</string>
+    <string name="stats_hint">◀ ▶ Lippensynchronisation · OK blendet das Feld aus</string>
 </resources>

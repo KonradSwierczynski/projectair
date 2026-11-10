@@ -62,12 +62,15 @@ class MainActivity : ComponentActivity() {
                 val state by app.controller.state.collectAsStateWithLifecycle()
                 var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
                 val fit by app.settings.pictureFit.collectAsStateWithLifecycle(initialValue = PictureFit.DEFAULT)
+                val lipSync by app.settings.lipSyncMs.collectAsStateWithLifecycle(initialValue = LipSync.DEFAULT)
 
                 when {
                     state.phase == Phase.MIRRORING -> MirrorScreen(
                         controller = app.controller,
                         state = state,
                         fit = fit,
+                        lipSyncMs = lipSync,
+                        onAdjustLipSync = { delta -> lifecycleScope.launch { app.settings.adjustLipSyncMs(delta) } },
                     )
 
                     screen == Screen.SETTINGS -> SettingsScreen(

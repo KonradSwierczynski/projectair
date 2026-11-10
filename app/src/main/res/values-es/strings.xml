@@ -94,4 +94,15 @@
     <string name="lip_sync_none">Sin desfase</string>
     <string name="lip_sync_picture_later">Imagen %1$d ms más tarde</string>
     <string name="lip_sync_sound_later">Sonido %1$d ms más tarde</string>
+    <string name="stats_device">Dispositivo</string>
+    <string name="stats_video">Imagen</string>
+    <string name="stats_requested">Solicitado</string>
+    <string name="stats_requested_value">%1$d × %2$d, hasta %3$d fps</string>
+    <string name="stats_fps_value">%1$d recibidos · %2$d mostrados por segundo</string>
+    <string name="stats_bitrate">Tasa de bits</string>
+    <string name="stats_bitrate_value">%1$s Mbit/s</string>
+    <string name="stats_dropped">Descartados</string>
+    <string name="stats_dropped_value">imagen %1$d · sonido %2$d</string>
+    <string name="stats_sound">Sonido</string>
+    <string name="stats_hint">◀ ▶ sincronización labial · OK oculta este panel</string>
 </resources>
