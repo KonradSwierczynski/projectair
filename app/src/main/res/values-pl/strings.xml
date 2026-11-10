@@ -137,4 +137,29 @@
     <string name="pin_title">Kod AirPlay</string>
     <string name="pin_detail">Wpisz ten kod na iPhonie, iPadzie lub Macu, który się łączy. Każde urządzenie podaje go tylko raz.</string>
     <string name="action_hide">Ukryj</string>
+
+    <string name="setting_ask">Pytaj przed połączeniem</string>
+    <string name="setting_ask_off">Urządzenia łączą się bez pytania; zablokowane są odrzucane</string>
+    <string name="setting_ask_on">Nowe urządzenie czeka, aż zezwolisz na nie na projektorze</string>
+    <string name="setting_ask_needs_permission">Bez zgody na wyświetlanie na wierzchu nowe urządzenia są odrzucane, gdy aplikacja jest zamknięta</string>
+    <string name="setting_devices">Urządzenia</string>
+    <string name="setting_devices_detail">Urządzenia Apple, które się łączyły: zapomnij, zablokuj lub odblokuj</string>
+    <string name="devices_empty">Żadne urządzenie nie próbowało się jeszcze połączyć.</string>
+    <string name="devices_hint">OK na urządzeniu, aby je zablokować, odblokować lub zapomnieć</string>
+    <string name="device_trusted">Zawsze dozwolone</string>
+    <string name="device_blocked">Zablokowane</string>
+    <string name="device_undecided">Bez decyzji</string>
+    <string name="device_paired">Kod AirPlay wpisany</string>
+    <string name="device_last_seen">ostatnio %1$s</string>
+    <string name="device_unknown_name">Urządzenie bez nazwy</string>
+    <string name="device_forget_detail">Zapomniane urządzenie zostanie zapytane ponownie i, jeśli kod jest wymagany, musi go wpisać jeszcze raz.</string>
+    <string name="action_block">Zablokuj</string>
+    <string name="action_unblock">Odblokuj</string>
+    <string name="action_forget">Zapomnij</string>
+    <string name="approval_title">Zezwolić urządzeniu „%1$s” na połączenie?</string>
+    <string name="approval_detail">Urządzenie czeka na Twoją odpowiedź.</string>
+    <string name="approval_countdown">Bez odpowiedzi odrzucenie za %1$d s</string>
+    <string name="approval_back_hint">Wstecz odrzuca tym razem</string>
+    <string name="action_allow_once">Zezwól raz</string>
+    <string name="action_always_allow">Zawsze zezwalaj</string>
 </resources>

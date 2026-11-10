@@ -22,6 +22,8 @@ library in an Android TV app.
 - Diagnostics screen with device and decoder details and the recent log; saves a report file
 - Optional AirPlay code: a new device must enter a code shown on the projector once; devices
   that paired are remembered
+- Optional question before a device connects (allow once, always allow, block), and a list of
+  known devices under Settings → Devices to forget, block or unblock them
 - English, Polish, German, French, Spanish, Italian and Dutch: follows the system language, or
   choose one under Settings → Language (Android 13 and newer)
 

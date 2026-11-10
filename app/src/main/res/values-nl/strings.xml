@@ -137,4 +137,29 @@
     <string name="pin_title">AirPlay-code</string>
     <string name="pin_detail">Voer deze code in op de iPhone, iPad of Mac die verbinding maakt. Er wordt per apparaat maar één keer om gevraagd.</string>
     <string name="action_hide">Verberg</string>
+
+    <string name="setting_ask">Vragen voor verbinden</string>
+    <string name="setting_ask_off">Apparaten verbinden zonder te vragen; geblokkeerde apparaten worden geweigerd</string>
+    <string name="setting_ask_on">Een nieuw apparaat wacht tot het op de projector wordt toegestaan</string>
+    <string name="setting_ask_needs_permission">Zonder toestemming om boven andere apps te verschijnen, worden nieuwe apparaten geweigerd zolang deze app gesloten is</string>
+    <string name="setting_devices">Apparaten</string>
+    <string name="setting_devices_detail">Apple-apparaten die verbinding hebben gemaakt: vergeten, blokkeren of deblokkeren</string>
+    <string name="devices_empty">Nog geen enkel apparaat heeft om verbinding gevraagd.</string>
+    <string name="devices_hint">OK op een apparaat om het te blokkeren, te deblokkeren of te vergeten</string>
+    <string name="device_trusted">Altijd toegestaan</string>
+    <string name="device_blocked">Geblokkeerd</string>
+    <string name="device_undecided">Nog geen keuze</string>
+    <string name="device_paired">AirPlay-code ingevoerd</string>
+    <string name="device_last_seen">laatst gezien %1$s</string>
+    <string name="device_unknown_name">Naamloos apparaat</string>
+    <string name="device_forget_detail">Een vergeten apparaat wordt opnieuw gevraagd en moet de AirPlay-code opnieuw invoeren als die vereist is.</string>
+    <string name="action_block">Blokkeer</string>
+    <string name="action_unblock">Deblokkeer</string>
+    <string name="action_forget">Vergeet</string>
+    <string name="approval_title">“%1$s” verbinding laten maken?</string>
+    <string name="approval_detail">Het apparaat wacht op je antwoord.</string>
+    <string name="approval_countdown">Zonder antwoord geweigerd over %1$d s</string>
+    <string name="approval_back_hint">Terug weigert deze keer</string>
+    <string name="action_allow_once">Eén keer toestaan</string>
+    <string name="action_always_allow">Altijd toestaan</string>
 </resources>

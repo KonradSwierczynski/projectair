@@ -137,4 +137,29 @@
     <string name="pin_title">Codice AirPlay</string>
     <string name="pin_detail">Inserisci questo codice sull’iPhone, iPad o Mac che si sta connettendo. Viene chiesto una sola volta per dispositivo.</string>
     <string name="action_hide">Nascondi</string>
+
+    <string name="setting_ask">Chiedi prima di connettere</string>
+    <string name="setting_ask_off">I dispositivi si connettono senza chiedere; quelli bloccati vengono rifiutati</string>
+    <string name="setting_ask_on">Un nuovo dispositivo attende finché non viene consentito sul proiettore</string>
+    <string name="setting_ask_needs_permission">Senza il permesso di apparire sopra le altre app, i nuovi dispositivi vengono rifiutati mentre questa app è chiusa</string>
+    <string name="setting_devices">Dispositivi</string>
+    <string name="setting_devices_detail">Dispositivi Apple che si sono connessi: dimenticali, bloccali o sbloccali</string>
+    <string name="devices_empty">Nessun dispositivo ha ancora chiesto di connettersi.</string>
+    <string name="devices_hint">OK su un dispositivo per bloccarlo, sbloccarlo o dimenticarlo</string>
+    <string name="device_trusted">Sempre consentito</string>
+    <string name="device_blocked">Bloccato</string>
+    <string name="device_undecided">Nessuna decisione</string>
+    <string name="device_paired">Codice AirPlay inserito</string>
+    <string name="device_last_seen">ultima volta il %1$s</string>
+    <string name="device_unknown_name">Dispositivo senza nome</string>
+    <string name="device_forget_detail">Un dispositivo dimenticato verrà interpellato di nuovo e, se richiesto, dovrà inserire di nuovo il codice AirPlay.</string>
+    <string name="action_block">Blocca</string>
+    <string name="action_unblock">Sblocca</string>
+    <string name="action_forget">Dimentica</string>
+    <string name="approval_title">Consentire a «%1$s» di connettersi?</string>
+    <string name="approval_detail">Il dispositivo attende la tua risposta.</string>
+    <string name="approval_countdown">Rifiutato tra %1$d s se nessuno risponde</string>
+    <string name="approval_back_hint">Indietro rifiuta questa volta</string>
+    <string name="action_allow_once">Consenti una volta</string>
+    <string name="action_always_allow">Consenti sempre</string>
 </resources>

@@ -50,6 +50,9 @@ class AirPlayService : LifecycleService() {
             app.settings.lipSyncMs.collect { ms -> app.controller.setLipSync(ms) }
         }
         lifecycleScope.launch {
+            app.settings.askBeforeConnecting.collect { ask -> app.controller.setAskBeforeConnecting(ask) }
+        }
+        lifecycleScope.launch {
             app.controller.state
                 .map { it.phase }
                 .distinctUntilChanged()
@@ -59,14 +62,14 @@ class AirPlayService : LifecycleService() {
                     }
                 }
         }
-        // A PIN must be seen to be of any use, whatever "open when mirroring
-        // starts" says.
+        // A PIN or a question must be seen to be of any use, whatever "open
+        // when mirroring starts" says.
         lifecycleScope.launch {
             app.controller.state
-                .map { it.pin != null }
+                .map { it.pin != null || it.approval != null }
                 .distinctUntilChanged()
                 .collect { showing ->
-                    if (showing && !app.uiVisible) bringAppToFront("a device wants to pair")
+                    if (showing && !app.uiVisible) bringAppToFront("a device wants to connect")
                 }
         }
     }

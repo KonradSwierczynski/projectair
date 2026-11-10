@@ -8,9 +8,12 @@ import android.view.Surface
 import com.projectair.tv.R
 import com.projectair.tv.core.AirPlayEvents
 import com.projectair.tv.core.NativeBridge
+import com.projectair.tv.data.Admission
+import com.projectair.tv.data.DeviceRules
 import com.projectair.tv.data.Identity
 import com.projectair.tv.data.KnownDevices
 import com.projectair.tv.data.LipSync
+import com.projectair.tv.data.Trust
 import com.projectair.tv.diagnostics.EventLog
 import com.projectair.tv.discovery.MdnsService
 import com.projectair.tv.discovery.NsdAdvertiser
@@ -18,9 +21,13 @@ import com.projectair.tv.media.AudioPlayer
 import com.projectair.tv.media.VideoDecoder
 import java.io.IOException
 import java.net.ServerSocket
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -144,6 +151,7 @@ class ServerController(
         executor.execute {
             if (handle != 0L && sessionActive()) {
                 EventLog.i("disconnecting the client")
+                cancelApproval()
                 NativeBridge.nativeResetConnections(handle)
                 openConnections.set(0)
                 endSession()
@@ -279,6 +287,8 @@ class ServerController(
         generation++
         advertiser.unregister()
         if (handle != 0L) {
+            // the listener thread may be waiting for an answer, and stopping joins it
+            cancelApproval()
             NativeBridge.nativeStop(handle)
             NativeBridge.nativeDestroy(handle)
             handle = 0L
@@ -347,6 +357,7 @@ class ServerController(
         // must not run on the calling thread: the reset joins UxPlay's threads
         executor.execute {
             if (handle != 0L) {
+                cancelApproval()
                 NativeBridge.nativeResetConnections(handle)
             }
             openConnections.set(0)
@@ -359,9 +370,20 @@ class ServerController(
 
     override fun onClientRequest(deviceId: String, model: String, name: String): Boolean {
         EventLog.i("session request from \"$name\" ($model, $deviceId)")
+        // A request while the PIN is showing comes from the device that has
+        // just entered it: UxPlay lets no unpaired device this far.
+        val justPaired = _state.value.pin != null
         knownDevices.seen(deviceId, name, model)
-        // a request after the PIN was shown means pairing is over
         _state.update { it.copy(pin = null) }
+        val admitted = when (DeviceRules.admission(knownDevices.find(deviceId), askBeforeConnecting, justPaired)) {
+            Admission.ADMIT -> true
+            Admission.REFUSE -> {
+                EventLog.i("refusing \"$name\": it is blocked")
+                false
+            }
+            Admission.ASK -> askUser(deviceId, name, model)
+        }
+        if (!admitted) return false
         videoFrames.set(0)
         videoBytes.set(0)
         audioFrames.set(0)
@@ -376,6 +398,88 @@ class ServerController(
         return true
     }
 
+    // ---- asking the user before a device may connect ----
+
+    /** Read on UxPlay's listener thread; see [setAskBeforeConnecting]. */
+    @Volatile
+    private var askBeforeConnecting = false
+
+    /** The question on screen and the answer it waits for; at most one at a time. */
+    private val pendingApproval = AtomicReference<Pair<ApprovalRequest, CompletableFuture<ApprovalAnswer>>?>()
+    private val approvalIds = AtomicLong()
+
+    /** Whether devices that are not trusted must be let in on the projector; applies to the next request. */
+    fun setAskBeforeConnecting(enabled: Boolean) {
+        askBeforeConnecting = enabled
+        EventLog.i(if (enabled) "asking before devices connect" else "devices connect without asking")
+    }
+
+    /** The user's answer to the request with [id]; ignored if that request is no longer waiting. */
+    fun answerApproval(id: Long, answer: ApprovalAnswer) {
+        val pending = pendingApproval.get() ?: return
+        if (pending.first.id == id) pending.second.complete(answer)
+    }
+
+    /** Refuses the request that is waiting, if any, so the listener thread is free again. */
+    private fun cancelApproval() {
+        pendingApproval.getAndSet(null)?.second?.complete(ApprovalAnswer.REFUSE)
+    }
+
+    /**
+     * Shows the question and waits for the answer. This blocks UxPlay's
+     * listener: one thread serves every connection (httpd.c), so nothing
+     * else is answered meanwhile, which is why the wait is short. Stopping or
+     * resetting the server refuses the request first (see [cancelApproval]),
+     * otherwise joining the listener thread would wait for the timeout.
+     */
+    private fun askUser(deviceId: String, name: String, model: String): Boolean {
+        if (!canShowPrompt()) {
+            EventLog.w("refusing \"$name\": the question cannot be shown, " +
+                "the app may not appear on top of other apps")
+            return false
+        }
+        val request = ApprovalRequest(
+            id = approvalIds.incrementAndGet(),
+            deviceId = deviceId,
+            name = name,
+            model = model,
+            deadlineMs = System.currentTimeMillis() + APPROVAL_TIMEOUT_MS,
+        )
+        val answer = CompletableFuture<ApprovalAnswer>()
+        val pending = request to answer
+        pendingApproval.getAndSet(pending)?.second?.complete(ApprovalAnswer.REFUSE)
+        EventLog.i("asking whether \"$name\" may connect")
+        _state.update { it.copy(approval = request) }
+
+        val result = try {
+            answer.get(APPROVAL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (e: TimeoutException) {
+            EventLog.i("nobody answered in time")
+            ApprovalAnswer.REFUSE
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            ApprovalAnswer.REFUSE
+        } catch (e: ExecutionException) {
+            ApprovalAnswer.REFUSE
+        }
+        pendingApproval.compareAndSet(pending, null)
+        _state.update { if (it.approval?.id == request.id) it.copy(approval = null) else it }
+
+        EventLog.i("\"$name\": ${result.name.lowercase().replace('_', ' ')}")
+        return when (result) {
+            ApprovalAnswer.ALLOW_ONCE -> true
+            ApprovalAnswer.ALWAYS_ALLOW -> {
+                knownDevices.setTrust(deviceId, Trust.TRUSTED)
+                true
+            }
+            ApprovalAnswer.BLOCK -> {
+                knownDevices.setTrust(deviceId, Trust.BLOCKED)
+                false
+            }
+            ApprovalAnswer.REFUSE -> false
+        }
+    }
+
     override fun onDisplayPin(pin: String) {
         if (!canShowPrompt()) {
             // Nobody could read the PIN: end the attempt instead of leaving
@@ -384,6 +488,7 @@ class ServerController(
                 "the app may not appear on top of other apps")
             executor.execute {
                 if (handle != 0L && !sessionActive()) {
+                    cancelApproval()
                     NativeBridge.nativeResetConnections(handle)
                     openConnections.set(0)
                 }
@@ -553,6 +658,12 @@ class ServerController(
 
         /** How long a PIN stays on screen; the sender's dialog waits for as long as its user does. */
         const val PIN_TIMEOUT_MS = 120_000L
+
+        /**
+         * How long a device waits to be let in. Short, because UxPlay answers
+         * nobody else meanwhile, and the sender gives up at some point too.
+         */
+        const val APPROVAL_TIMEOUT_MS = 20_000L
 
         /** How long a PIN stays after the sender closed its last connection. */
         const val PIN_GRACE_MS = 5_000L

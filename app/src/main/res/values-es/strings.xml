@@ -137,4 +137,29 @@
     <string name="pin_title">Código de AirPlay</string>
     <string name="pin_detail">Introduce este código en el iPhone, iPad o Mac que se está conectando. Solo se pide una vez por dispositivo.</string>
     <string name="action_hide">Ocultar</string>
+
+    <string name="setting_ask">Preguntar antes de conectar</string>
+    <string name="setting_ask_off">Los dispositivos se conectan sin preguntar; los bloqueados se rechazan</string>
+    <string name="setting_ask_on">Un dispositivo nuevo espera hasta que se permita en el proyector</string>
+    <string name="setting_ask_needs_permission">Sin permiso para mostrarse sobre otras apps, los dispositivos nuevos se rechazan mientras esta app está cerrada</string>
+    <string name="setting_devices">Dispositivos</string>
+    <string name="setting_devices_detail">Dispositivos Apple que se han conectado: olvidarlos, bloquearlos o desbloquearlos</string>
+    <string name="devices_empty">Ningún dispositivo ha pedido conectarse todavía.</string>
+    <string name="devices_hint">OK sobre un dispositivo para bloquearlo, desbloquearlo u olvidarlo</string>
+    <string name="device_trusted">Siempre permitido</string>
+    <string name="device_blocked">Bloqueado</string>
+    <string name="device_undecided">Sin decidir</string>
+    <string name="device_paired">Código de AirPlay introducido</string>
+    <string name="device_last_seen">visto por última vez el %1$s</string>
+    <string name="device_unknown_name">Dispositivo sin nombre</string>
+    <string name="device_forget_detail">A un dispositivo olvidado se le volverá a preguntar y, si se exige, deberá introducir de nuevo el código de AirPlay.</string>
+    <string name="action_block">Bloquear</string>
+    <string name="action_unblock">Desbloquear</string>
+    <string name="action_forget">Olvidar</string>
+    <string name="approval_title">¿Permitir que «%1$s» se conecte?</string>
+    <string name="approval_detail">El dispositivo espera tu respuesta.</string>
+    <string name="approval_countdown">Se rechazará en %1$d s si nadie responde</string>
+    <string name="approval_back_hint">Atrás lo rechaza esta vez</string>
+    <string name="action_allow_once">Permitir una vez</string>
+    <string name="action_always_allow">Permitir siempre</string>
 </resources>

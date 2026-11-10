@@ -105,4 +105,31 @@ class KnownDevicesTest {
         val text = DeviceRules.encode(listOf(phone)).replace("\tNONE\t", "\tMAYBE\t")
         assertEquals(Trust.NONE, DeviceRules.decode(text).single().trust)
     }
+
+    // ---- who is let in ----
+
+    private fun admission(trust: Trust?, ask: Boolean, justPaired: Boolean = false) =
+        DeviceRules.admission(trust?.let { phone.copy(trust = it) }, ask, justPaired)
+
+    @Test
+    fun `without asking everyone but a blocked device is let in`() {
+        assertEquals(Admission.ADMIT, admission(null, ask = false))
+        assertEquals(Admission.ADMIT, admission(Trust.NONE, ask = false))
+        assertEquals(Admission.ADMIT, admission(Trust.TRUSTED, ask = false))
+        assertEquals(Admission.REFUSE, admission(Trust.BLOCKED, ask = false))
+    }
+
+    @Test
+    fun `when asking, only an untrusted device is asked about`() {
+        assertEquals(Admission.ASK, admission(null, ask = true))
+        assertEquals(Admission.ASK, admission(Trust.NONE, ask = true))
+        assertEquals(Admission.ADMIT, admission(Trust.TRUSTED, ask = true))
+        assertEquals(Admission.REFUSE, admission(Trust.BLOCKED, ask = true))
+    }
+
+    @Test
+    fun `entering the PIN replaces the question, but not a block`() {
+        assertEquals(Admission.ADMIT, admission(null, ask = true, justPaired = true))
+        assertEquals(Admission.REFUSE, admission(Trust.BLOCKED, ask = true, justPaired = true))
+    }
 }

@@ -5,13 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -28,7 +32,10 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.projectair.tv.R
+import com.projectair.tv.service.ApprovalAnswer
+import com.projectair.tv.service.ApprovalRequest
 import com.projectair.tv.service.PinPrompt
+import kotlinx.coroutines.delay
 
 /*
  * Prompts shown on top of whatever screen is open, the mirrored picture
@@ -65,6 +72,55 @@ fun PinDialog(prompt: PinPrompt, onHide: () -> Unit) {
         Button(onClick = onHide, modifier = Modifier.focusRequester(hideFocus)) {
             Text(stringResource(R.string.action_hide))
         }
+    }
+}
+
+/**
+ * Asks whether a device may connect. The device waits meanwhile, so the
+ * question counts down to an automatic refusal; Back refuses this time.
+ */
+@Composable
+fun ApprovalDialog(request: ApprovalRequest, onAnswer: (ApprovalAnswer) -> Unit) {
+    val allowFocus = remember { FocusRequester() }
+    LaunchedEffect(request.id) { allowFocus.requestFocus() }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(request.id) {
+        while (true) {
+            delay(250)
+            now = System.currentTimeMillis()
+        }
+    }
+    val secondsLeft = ((request.deadlineMs - now + 999) / 1000).coerceAtLeast(0)
+    val name = request.name.ifEmpty { stringResource(R.string.device_unknown_name) }
+
+    PromptWindow(onBack = { onAnswer(ApprovalAnswer.REFUSE) }) {
+        Text(
+            text = stringResource(R.string.approval_title, name),
+            style = MaterialTheme.typography.headlineMedium,
+            color = Palette.Text,
+        )
+        Text(
+            text = listOf(request.model, stringResource(R.string.approval_detail)).filter { it.isNotEmpty() }.joinToString(" · "),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Palette.TextMuted,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Button(onClick = { onAnswer(ApprovalAnswer.ALLOW_ONCE) }, modifier = Modifier.focusRequester(allowFocus)) {
+                Text(stringResource(R.string.action_allow_once))
+            }
+            Button(onClick = { onAnswer(ApprovalAnswer.ALWAYS_ALLOW) }) {
+                Text(stringResource(R.string.action_always_allow))
+            }
+            Button(onClick = { onAnswer(ApprovalAnswer.BLOCK) }) {
+                Text(stringResource(R.string.action_block))
+            }
+        }
+        Text(
+            text = stringResource(R.string.approval_countdown, secondsLeft.toInt()) + " · " +
+                stringResource(R.string.approval_back_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Palette.Warn,
+        )
     }
 }
 

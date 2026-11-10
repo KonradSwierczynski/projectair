@@ -62,6 +62,11 @@ class SettingsStore(private val context: Context) {
         .map { it[REQUIRE_PIN] ?: false }
         .distinctUntilChanged()
 
+    /** Whether a device that is not trusted waits for the user's answer on the projector. Applies immediately. */
+    val askBeforeConnecting: Flow<Boolean> = context.dataStore.data
+        .map { it[ASK_BEFORE_CONNECTING] ?: false }
+        .distinctUntilChanged()
+
     suspend fun setDeviceName(name: String) {
         context.dataStore.edit { it[DEVICE_NAME] = name }
     }
@@ -94,6 +99,10 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[REQUIRE_PIN] = enabled }
     }
 
+    suspend fun setAskBeforeConnecting(enabled: Boolean) {
+        context.dataStore.edit { it[ASK_BEFORE_CONNECTING] = enabled }
+    }
+
     suspend fun setLipSyncMs(ms: Int) {
         context.dataStore.edit { it[LIP_SYNC_MS] = LipSync.clamp(ms) }
     }
@@ -124,6 +133,7 @@ class SettingsStore(private val context: Context) {
         private val PICTURE_FIT = stringPreferencesKey("picture_fit")
         private val LIP_SYNC_MS = intPreferencesKey("lip_sync_ms")
         private val REQUIRE_PIN = booleanPreferencesKey("require_pin")
+        private val ASK_BEFORE_CONNECTING = booleanPreferencesKey("ask_before_connecting")
 
         /** Trims [name] and cuts it to the advertised length limit without splitting a character. */
         fun sanitizeDeviceName(name: String): String {

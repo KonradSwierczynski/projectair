@@ -37,6 +37,7 @@ import com.projectair.tv.R
 import com.projectair.tv.core.NativeBridge
 import com.projectair.tv.data.AppLanguage
 import com.projectair.tv.data.FrameRate
+import com.projectair.tv.data.KnownDevices
 import com.projectair.tv.data.LipSync
 import com.projectair.tv.data.PictureFit
 import com.projectair.tv.data.VideoResolution
@@ -48,11 +49,14 @@ import com.projectair.tv.service.ServerState
 fun SettingsScreen(
     state: ServerState,
     settings: SettingsStore,
+    knownDevices: KnownDevices,
     onEditName: () -> Unit,
     onSetEnabled: (Boolean) -> Unit,
     onSetStartOnBoot: (Boolean) -> Unit,
     onSetAutoOpen: (Boolean) -> Unit,
     onSetRequirePin: (Boolean) -> Unit,
+    onSetAskBeforeConnecting: (Boolean) -> Unit,
+    onOpenDevices: () -> Unit,
     onChooseLanguage: () -> Unit,
     onOpenPicture: () -> Unit,
     onOpenDiagnostics: () -> Unit,
@@ -63,6 +67,8 @@ fun SettingsScreen(
     val startOnBoot by settings.startOnBoot.collectAsStateWithLifecycle(initialValue = true)
     val autoOpen by settings.autoOpen.collectAsStateWithLifecycle(initialValue = true)
     val requirePin by settings.requirePin.collectAsStateWithLifecycle(initialValue = false)
+    val askBeforeConnecting by settings.askBeforeConnecting.collectAsStateWithLifecycle(initialValue = false)
+    val devices by knownDevices.devices.collectAsStateWithLifecycle()
     val resolution by settings.resolution.collectAsStateWithLifecycle(initialValue = VideoResolution.DEFAULT)
     val frameRate by settings.frameRate.collectAsStateWithLifecycle(initialValue = FrameRate.DEFAULT)
     val pictureFit by settings.pictureFit.collectAsStateWithLifecycle(initialValue = PictureFit.DEFAULT)
@@ -145,8 +151,26 @@ fun SettingsScreen(
             checked = requirePin,
             onChange = onSetRequirePin,
         )
+        SwitchRow(
+            title = stringResource(R.string.setting_ask),
+            description = stringResource(
+                when {
+                    !askBeforeConnecting -> R.string.setting_ask_off
+                    canAppearOnTop -> R.string.setting_ask_on
+                    else -> R.string.setting_ask_needs_permission
+                },
+            ),
+            checked = askBeforeConnecting,
+            onChange = onSetAskBeforeConnecting,
+        )
+        SettingRow(
+            title = stringResource(R.string.setting_devices),
+            description = stringResource(R.string.setting_devices_detail),
+            value = devices.size.toString(),
+            onClick = onOpenDevices,
+        )
         // everything that has to come to the front by itself needs the permission
-        if ((autoOpen || requirePin) && !canAppearOnTop) {
+        if ((autoOpen || requirePin || askBeforeConnecting) && !canAppearOnTop) {
             SettingRow(
                 title = stringResource(R.string.setting_overlay),
                 description = stringResource(R.string.setting_overlay_detail),

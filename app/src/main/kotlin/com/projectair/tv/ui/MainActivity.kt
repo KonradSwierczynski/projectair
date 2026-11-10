@@ -29,11 +29,11 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, SETTINGS, NAME_EDITOR, LANGUAGE, PICTURE, DIAGNOSTICS }
+    private enum class Screen { HOME, SETTINGS, NAME_EDITOR, LANGUAGE, PICTURE, DIAGNOSTICS, DEVICES }
 
     /**
      * True while the app is on screen only because a device started mirroring
-     * or something had to be shown (a PIN); it steps back when that is over.
+     * or something had to be shown (a PIN, a question); it steps back when that is over.
      */
     private var autoOpened = false
 
@@ -57,14 +57,15 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.controller.state
-                    .map { it.phase to (it.pin != null) }
+                    .map { it.phase to (it.pin != null || it.approval != null) }
                     .distinctUntilChanged()
                     .collectLatest { (phase, prompting) ->
                         if (!autoOpened) return@collectLatest
                         if (phase == Phase.MIRRORING) mirroredSinceOpened = true
                         if (prompting || phase == Phase.MIRRORING) return@collectLatest
-                        // A device that has just paired usually starts mirroring
-                        // a moment later; stepping back in between would flicker.
+                        // A device that has just paired or been let in usually
+                        // starts mirroring a moment later; stepping back in
+                        // between would flicker.
                         if (phase == Phase.CONNECTED && !mirroredSinceOpened) delay(SETTLE_MS)
                         autoOpened = false
                         mirroredSinceOpened = false
@@ -92,6 +93,7 @@ class MainActivity : ComponentActivity() {
                     screen == Screen.SETTINGS -> SettingsScreen(
                         state = state,
                         settings = app.settings,
+                        knownDevices = app.knownDevices,
                         onEditName = { screen = Screen.NAME_EDITOR },
                         onSetEnabled = ::setAirPlayEnabled,
                         onSetStartOnBoot = { enabled ->
@@ -103,6 +105,10 @@ class MainActivity : ComponentActivity() {
                         onSetRequirePin = { enabled ->
                             lifecycleScope.launch { app.settings.setRequirePin(enabled) }
                         },
+                        onSetAskBeforeConnecting = { enabled ->
+                            lifecycleScope.launch { app.settings.setAskBeforeConnecting(enabled) }
+                        },
+                        onOpenDevices = { screen = Screen.DEVICES },
                         onChooseLanguage = { screen = Screen.LANGUAGE },
                         onOpenPicture = { screen = Screen.PICTURE },
                         onOpenDiagnostics = { screen = Screen.DIAGNOSTICS },
@@ -125,6 +131,13 @@ class MainActivity : ComponentActivity() {
                         state = state,
                         controller = app.controller,
                         settings = app.settings,
+                        onBack = { screen = Screen.SETTINGS },
+                    )
+
+                    screen == Screen.DEVICES -> DevicesScreen(
+                        knownDevices = app.knownDevices,
+                        onSetTrust = { id, trust -> app.knownDevices.setTrust(id, trust) },
+                        onForget = { id -> app.knownDevices.forget(id) },
                         onBack = { screen = Screen.SETTINGS },
                     )
 
@@ -160,6 +173,9 @@ class MainActivity : ComponentActivity() {
                 val pin = state.pin
                 if (pin != null && pin != hiddenPin) {
                     PinDialog(prompt = pin, onHide = { hiddenPin = pin })
+                }
+                state.approval?.let { request ->
+                    ApprovalDialog(request = request, onAnswer = { answer -> app.controller.answerApproval(request.id, answer) })
                 }
             }
         }

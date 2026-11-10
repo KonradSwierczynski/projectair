@@ -54,6 +54,19 @@ data class StreamInfo(
 /** A PIN shown on the projector for a device that is pairing. */
 data class PinPrompt(val pin: String, val shownAtMs: Long)
 
+/** A device waiting for the user to let it in. */
+data class ApprovalRequest(
+    val id: Long,
+    val deviceId: String,
+    val name: String,
+    val model: String,
+    /** When the request is refused if nobody answers (wall clock). */
+    val deadlineMs: Long,
+)
+
+/** The user's answer to an [ApprovalRequest]. */
+enum class ApprovalAnswer { ALLOW_ONCE, ALWAYS_ALLOW, BLOCK, REFUSE }
+
 /** Snapshot of the receiver, observed by the UI. */
 data class ServerState(
     val phase: Phase = Phase.OFF,
@@ -75,4 +88,6 @@ data class ServerState(
     val startedAtMs: Long = 0,
     /** Shown on top of every screen until the device has paired, given up, or the PIN timed out. */
     val pin: PinPrompt? = null,
+    /** Shown on top of every screen while a device waits to be let in. */
+    val approval: ApprovalRequest? = null,
 )

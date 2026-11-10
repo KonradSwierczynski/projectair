@@ -137,4 +137,29 @@
     <string name="pin_title">AirPlay-Code</string>
     <string name="pin_detail">Gib diesen Code auf dem iPhone, iPad oder Mac ein, der sich verbindet. Jedes Gerät wird nur einmal danach gefragt.</string>
     <string name="action_hide">Ausblenden</string>
+
+    <string name="setting_ask">Vor dem Verbinden fragen</string>
+    <string name="setting_ask_off">Geräte verbinden sich ohne Nachfrage; gesperrte Geräte werden abgewiesen</string>
+    <string name="setting_ask_on">Ein neues Gerät wartet, bis es auf dem Projektor erlaubt wird</string>
+    <string name="setting_ask_needs_permission">Ohne die Erlaubnis, über anderen Apps zu erscheinen, werden neue Geräte abgewiesen, solange diese App geschlossen ist</string>
+    <string name="setting_devices">Geräte</string>
+    <string name="setting_devices_detail">Apple-Geräte, die sich verbunden haben: vergessen, sperren oder entsperren</string>
+    <string name="devices_empty">Noch hat kein Gerät versucht, sich zu verbinden.</string>
+    <string name="devices_hint">OK auf einem Gerät, um es zu sperren, zu entsperren oder zu vergessen</string>
+    <string name="device_trusted">Immer erlaubt</string>
+    <string name="device_blocked">Gesperrt</string>
+    <string name="device_undecided">Noch nicht entschieden</string>
+    <string name="device_paired">AirPlay-Code eingegeben</string>
+    <string name="device_last_seen">zuletzt %1$s</string>
+    <string name="device_unknown_name">Gerät ohne Namen</string>
+    <string name="device_forget_detail">Ein vergessenes Gerät wird erneut gefragt und muss, falls verlangt, den AirPlay-Code noch einmal eingeben.</string>
+    <string name="action_block">Sperren</string>
+    <string name="action_unblock">Entsperren</string>
+    <string name="action_forget">Vergessen</string>
+    <string name="approval_title">„%1$s“ die Verbindung erlauben?</string>
+    <string name="approval_detail">Das Gerät wartet auf deine Antwort.</string>
+    <string name="approval_countdown">Ohne Antwort in %1$d s abgewiesen</string>
+    <string name="approval_back_hint">Zurück weist diesmal ab</string>
+    <string name="action_allow_once">Einmal erlauben</string>
+    <string name="action_always_allow">Immer erlauben</string>
 </resources>

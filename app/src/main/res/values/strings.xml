@@ -187,4 +187,33 @@
     <string name="pin_title">AirPlay code</string>
     <string name="pin_detail">Enter this code on the iPhone, iPad or Mac that is connecting. Each device is asked only once.</string>
     <string name="action_hide">Hide</string>
+
+    <!-- Ask before connecting and the device list -->
+    <string name="setting_ask">Ask before connecting</string>
+    <string name="setting_ask_off">Devices connect without asking; blocked devices are refused</string>
+    <string name="setting_ask_on">A new device waits until it is allowed on the projector</string>
+    <string name="setting_ask_needs_permission">Without permission to appear on top, new devices are refused while this app is closed</string>
+    <string name="setting_devices">Devices</string>
+    <string name="setting_devices_detail">Apple devices that have connected: forget, block or unblock them</string>
+    <string name="devices_empty">No device has asked to connect yet.</string>
+    <string name="devices_hint">OK on a device to block, unblock or forget it</string>
+    <string name="device_trusted">Always allowed</string>
+    <string name="device_blocked">Blocked</string>
+    <string name="device_undecided">No decision yet</string>
+    <string name="device_paired">AirPlay code entered</string>
+    <!-- %1$s: date and time, e.g. 11 Nov 2026, 21:45 -->
+    <string name="device_last_seen">last seen %1$s</string>
+    <string name="device_unknown_name">Unnamed device</string>
+    <string name="device_forget_detail">A forgotten device is asked again, and must enter the AirPlay code again if one is required.</string>
+    <string name="action_block">Block</string>
+    <string name="action_unblock">Unblock</string>
+    <string name="action_forget">Forget</string>
+    <!-- %1$s: name of the device, e.g. "Anna's iPhone" -->
+    <string name="approval_title">Allow “%1$s” to connect?</string>
+    <string name="approval_detail">The device waits for your answer.</string>
+    <!-- %1$d: seconds left -->
+    <string name="approval_countdown">Refused in %1$d s if nobody answers</string>
+    <string name="approval_back_hint">Back refuses this time</string>
+    <string name="action_allow_once">Allow once</string>
+    <string name="action_always_allow">Always allow</string>
 </resources>

@@ -137,4 +137,29 @@
     <string name="pin_title">Code AirPlay</string>
     <string name="pin_detail">Saisissez ce code sur l’iPhone, l’iPad ou le Mac qui se connecte. Il n’est demandé qu’une fois par appareil.</string>
     <string name="action_hide">Masquer</string>
+
+    <string name="setting_ask">Demander avant de connecter</string>
+    <string name="setting_ask_off">Les appareils se connectent sans demande ; les appareils bloqués sont refusés</string>
+    <string name="setting_ask_on">Un nouvel appareil attend d’être autorisé sur le projecteur</string>
+    <string name="setting_ask_needs_permission">Sans l’autorisation de s’afficher par-dessus les autres apps, les nouveaux appareils sont refusés lorsque cette app est fermée</string>
+    <string name="setting_devices">Appareils</string>
+    <string name="setting_devices_detail">Appareils Apple qui se sont connectés : les oublier, les bloquer ou les débloquer</string>
+    <string name="devices_empty">Aucun appareil n’a encore demandé à se connecter.</string>
+    <string name="devices_hint">OK sur un appareil pour le bloquer, le débloquer ou l’oublier</string>
+    <string name="device_trusted">Toujours autorisé</string>
+    <string name="device_blocked">Bloqué</string>
+    <string name="device_undecided">Pas encore décidé</string>
+    <string name="device_paired">Code AirPlay saisi</string>
+    <string name="device_last_seen">vu le %1$s</string>
+    <string name="device_unknown_name">Appareil sans nom</string>
+    <string name="device_forget_detail">Un appareil oublié sera de nouveau interrogé et devra saisir à nouveau le code AirPlay s’il est exigé.</string>
+    <string name="action_block">Bloquer</string>
+    <string name="action_unblock">Débloquer</string>
+    <string name="action_forget">Oublier</string>
+    <string name="approval_title">Autoriser « %1$s » à se connecter ?</string>
+    <string name="approval_detail">L’appareil attend votre réponse.</string>
+    <string name="approval_countdown">Refusé dans %1$d s sans réponse</string>
+    <string name="approval_back_hint">Retour refuse cette fois</string>
+    <string name="action_allow_once">Autoriser une fois</string>
+    <string name="action_always_allow">Toujours autoriser</string>
 </resources>
