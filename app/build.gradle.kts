@@ -52,6 +52,11 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        // lets Android (13+) offer the app's languages in the system settings
+        generateLocaleConfig = true
+    }
+
     lint {
         // sideloaded for one device: the Play Store target API rule does not apply
         disable += "ExpiredTargetSdkVersion"

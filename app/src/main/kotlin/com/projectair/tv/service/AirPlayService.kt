@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.provider.Settings
+import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -16,6 +18,7 @@ import com.projectair.tv.app
 import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.ui.MainActivity
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -35,6 +38,34 @@ class AirPlayService : LifecycleService() {
                 .map { SettingsStore.sanitizeDeviceName(it) }
                 .distinctUntilChanged()
                 .collect { name -> app.controller.start(name) }
+        }
+        lifecycleScope.launch {
+            app.controller.state
+                .map { it.phase }
+                .distinctUntilChanged()
+                .collect { phase ->
+                    if (phase == Phase.MIRRORING && !app.uiVisible && app.settings.autoOpen.first()) {
+                        openMirrorScreen()
+                    }
+                }
+        }
+    }
+
+    /** Brings the app to the front for a mirroring session that started while it was not showing. */
+    private fun openMirrorScreen() {
+        // Android only lets a background service open a screen for apps that
+        // may appear on top of others.
+        if (!Settings.canDrawOverlays(this)) {
+            Log.w(TAG, "mirroring started, but the app may not appear on top of other apps")
+            return
+        }
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(MainActivity.EXTRA_AUTO_OPENED, true)
+        try {
+            startActivity(intent)
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "could not open the mirroring screen", e)
         }
     }
 
@@ -80,6 +111,7 @@ class AirPlayService : LifecycleService() {
     }
 
     companion object {
+        private const val TAG = "ProjectAIR"
         private const val CHANNEL_ID = "airplay"
         private const val NOTIFICATION_ID = 1
 

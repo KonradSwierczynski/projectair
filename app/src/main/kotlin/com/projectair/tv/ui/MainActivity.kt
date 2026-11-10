@@ -1,21 +1,36 @@
 package com.projectair.tv.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.projectair.tv.app
+import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.service.AirPlayService
 import com.projectair.tv.service.Phase
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
+    private enum class Screen { HOME, SETTINGS, NAME_EDITOR }
+
+    /** True while the app is on screen only because a device started mirroring. */
+    private var autoOpened = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        autoOpened = intent?.getBooleanExtra(EXTRA_AUTO_OPENED, false) == true
 
         // Opening the app brings the receiver up if it is switched on.
         lifecycleScope.launch {
@@ -24,20 +39,85 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // An app that opened itself for mirroring steps back when mirroring ends.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.controller.state
+                    .map { it.phase }
+                    .distinctUntilChanged()
+                    .collect { phase ->
+                        if (autoOpened && phase != Phase.MIRRORING) {
+                            autoOpened = false
+                            moveTaskToBack(true)
+                        }
+                    }
+            }
+        }
+
         setContent {
             ProjectAirTheme {
                 val state by app.controller.state.collectAsStateWithLifecycle()
-                if (state.phase == Phase.MIRRORING) {
-                    MirrorScreen(controller = app.controller, state = state)
-                } else {
-                    HomeScreen(
+                var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+
+                when {
+                    state.phase == Phase.MIRRORING -> MirrorScreen(controller = app.controller, state = state)
+
+                    screen == Screen.SETTINGS -> SettingsScreen(
                         state = state,
                         settings = app.settings,
-                        onSetEnabled = { enabled -> setAirPlayEnabled(enabled) },
+                        onEditName = { screen = Screen.NAME_EDITOR },
+                        onSetEnabled = ::setAirPlayEnabled,
+                        onSetStartOnBoot = { enabled ->
+                            lifecycleScope.launch { app.settings.setStartOnBoot(enabled) }
+                        },
+                        onSetAutoOpen = { enabled ->
+                            lifecycleScope.launch { app.settings.setAutoOpen(enabled) }
+                        },
+                        onBack = { screen = Screen.HOME },
+                    )
+
+                    screen == Screen.NAME_EDITOR -> {
+                        val name by app.settings.deviceName.collectAsStateWithLifecycle(initialValue = null)
+                        // wait for the stored name so the editor starts with it
+                        name?.let { current ->
+                            NameEditorScreen(
+                                currentName = current,
+                                onSave = { newName ->
+                                    lifecycleScope.launch {
+                                        app.settings.setDeviceName(SettingsStore.sanitizeDeviceName(newName))
+                                    }
+                                    screen = Screen.SETTINGS
+                                },
+                                onCancel = { screen = Screen.SETTINGS },
+                            )
+                        }
+                    }
+
+                    else -> HomeScreen(
+                        state = state,
+                        settings = app.settings,
+                        onSetEnabled = ::setAirPlayEnabled,
+                        onOpenSettings = { screen = Screen.SETTINGS },
                     )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Opened from the launcher while already running: the user is in charge now.
+        autoOpened = intent.getBooleanExtra(EXTRA_AUTO_OPENED, false)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.uiVisible = true
+    }
+
+    override fun onStop() {
+        app.uiVisible = false
+        super.onStop()
     }
 
     private fun setAirPlayEnabled(enabled: Boolean) {
@@ -49,5 +129,10 @@ class MainActivity : ComponentActivity() {
                 AirPlayService.stop(this@MainActivity)
             }
         }
+    }
+
+    companion object {
+        /** Set by the service when it opens the app for an incoming mirroring session. */
+        const val EXTRA_AUTO_OPENED = "auto_opened"
     }
 }

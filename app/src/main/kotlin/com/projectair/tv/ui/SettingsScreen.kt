@@ -1,0 +1,182 @@
+package com.projectair.tv.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Switch
+import androidx.tv.material3.Text
+import com.projectair.tv.BuildConfig
+import com.projectair.tv.R
+import com.projectair.tv.core.NativeBridge
+import com.projectair.tv.data.SettingsStore
+import com.projectair.tv.service.ServerState
+
+/** The list of settings. Every row is reachable with the D-pad; OK changes it. */
+@Composable
+fun SettingsScreen(
+    state: ServerState,
+    settings: SettingsStore,
+    onEditName: () -> Unit,
+    onSetEnabled: (Boolean) -> Unit,
+    onSetStartOnBoot: (Boolean) -> Unit,
+    onSetAutoOpen: (Boolean) -> Unit,
+    onBack: () -> Unit,
+) {
+    val deviceName by settings.deviceName.collectAsStateWithLifecycle(initialValue = state.deviceName)
+    val enabled by settings.airPlayEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val startOnBoot by settings.startOnBoot.collectAsStateWithLifecycle(initialValue = true)
+    val autoOpen by settings.autoOpen.collectAsStateWithLifecycle(initialValue = true)
+
+    val context = LocalContext.current
+    // Re-checked whenever the screen comes back, e.g. from the system settings.
+    var canAppearOnTop by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    LifecycleResumeEffect(Unit) {
+        canAppearOnTop = Settings.canDrawOverlays(context)
+        onPauseOrDispose { }
+    }
+
+    val firstRow = remember { FocusRequester() }
+    LaunchedEffect(Unit) { firstRow.requestFocus() }
+    BackHandler(onBack = onBack)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 64.dp, vertical = 48.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.settings_title),
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+
+        SettingRow(
+            title = stringResource(R.string.setting_name),
+            description = when (val pending = state.pendingDeviceName) {
+                null -> stringResource(R.string.setting_name_detail)
+                else -> stringResource(R.string.setting_name_pending, pending)
+            },
+            value = deviceName,
+            onClick = onEditName,
+            modifier = Modifier.focusRequester(firstRow),
+        )
+        SwitchRow(
+            title = stringResource(R.string.setting_airplay),
+            description = stringResource(
+                if (enabled) R.string.setting_airplay_on else R.string.setting_airplay_off,
+            ),
+            checked = enabled,
+            onChange = onSetEnabled,
+        )
+        SwitchRow(
+            title = stringResource(R.string.setting_boot),
+            description = stringResource(R.string.setting_boot_detail),
+            checked = startOnBoot,
+            onChange = onSetStartOnBoot,
+        )
+        SwitchRow(
+            title = stringResource(R.string.setting_auto_open),
+            description = stringResource(
+                when {
+                    !autoOpen -> R.string.setting_auto_open_off
+                    canAppearOnTop -> R.string.setting_auto_open_on
+                    else -> R.string.setting_auto_open_needs_permission
+                },
+            ),
+            checked = autoOpen,
+            onChange = onSetAutoOpen,
+        )
+        if (autoOpen && !canAppearOnTop) {
+            SettingRow(
+                title = stringResource(R.string.setting_overlay),
+                description = stringResource(R.string.setting_overlay_detail),
+                value = stringResource(R.string.setting_overlay_denied),
+                onClick = { openOverlaySettings(context) },
+            )
+        }
+        SettingRow(
+            title = stringResource(R.string.setting_about),
+            description = stringResource(R.string.setting_about_detail, NativeBridge.UXPLAY_VERSION),
+            value = stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME,
+            onClick = { },
+        )
+    }
+}
+
+@Composable
+private fun SettingRow(
+    title: String,
+    description: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ListItem(
+        selected = false,
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        supportingContent = { Text(description, style = MaterialTheme.typography.bodySmall) },
+        trailingContent = { Text(value, style = MaterialTheme.typography.titleSmall) },
+    )
+}
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    ListItem(
+        selected = false,
+        onClick = { onChange(!checked) },
+        modifier = Modifier.fillMaxWidth(),
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        supportingContent = { Text(description, style = MaterialTheme.typography.bodySmall) },
+        // the row itself is the control; the switch only shows the state
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+    )
+}
+
+private fun openOverlaySettings(context: Context) {
+    val intent = Intent(
+        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+        Uri.parse("package:${context.packageName}"),
+    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        // Some TV builds leave this screen out; the README has the adb command for those.
+    }
+}

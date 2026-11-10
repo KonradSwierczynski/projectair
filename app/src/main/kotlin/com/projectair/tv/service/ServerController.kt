@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import android.view.Surface
+import com.projectair.tv.R
 import com.projectair.tv.core.AirPlayEvents
 import com.projectair.tv.core.NativeBridge
 import com.projectair.tv.data.Identity
@@ -44,6 +45,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     // Only touched on the executor thread.
     private var handle = 0L
     private var runningName: String? = null
+    private var pendingName: String? = null
 
     /** Bumped on every start/stop so late callbacks of an old server are ignored. */
     @Volatile
@@ -54,17 +56,66 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
     private val audioFrames = AtomicLong()
     private val lastStatsPublishMs = AtomicLong()
 
-    /** Starts the server as [deviceName], or restarts it if it runs under another name. */
+    /**
+     * Starts the server as [deviceName], or restarts it if it runs under
+     * another name. A rename waits until a device that is connected has left,
+     * because restarting would cut it off.
+     */
     fun start(deviceName: String) {
         executor.execute {
-            if (handle != 0L && runningName == deviceName) return@execute
+            if (handle != 0L && runningName == deviceName) {
+                setPendingName(null)
+                return@execute
+            }
+            if (handle != 0L && sessionActive()) {
+                setPendingName(deviceName)
+                return@execute
+            }
+            setPendingName(null)
             stopOnThread()
             startOnThread(deviceName)
         }
     }
 
     fun stop() {
-        executor.execute { stopOnThread() }
+        executor.execute {
+            pendingName = null
+            stopOnThread()
+        }
+    }
+
+    /** Ends the current session; the sender sees the connection close. */
+    fun disconnectClient() {
+        executor.execute {
+            if (handle != 0L && sessionActive()) {
+                Log.i(TAG, "disconnecting the client")
+                NativeBridge.nativeResetConnections(handle)
+                openConnections.set(0)
+                endSession()
+            }
+        }
+    }
+
+    private fun sessionActive(): Boolean {
+        val phase = _state.value.phase
+        return phase == Phase.CONNECTED || phase == Phase.MIRRORING
+    }
+
+    private fun setPendingName(name: String?) {
+        pendingName = name
+        _state.update { it.copy(pendingDeviceName = name) }
+    }
+
+    private fun applyPendingName() {
+        executor.execute {
+            val name = pendingName ?: return@execute
+            if (sessionActive()) return@execute
+            setPendingName(null)
+            if (handle != 0L && runningName != name) {
+                stopOnThread()
+                startOnThread(name)
+            }
+        }
     }
 
     /**
@@ -97,7 +148,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
             0L
         }
         if (newHandle == 0L) {
-            fail("The AirPlay engine could not be initialised.")
+            fail(appContext.getString(R.string.error_engine))
             return
         }
 
@@ -107,7 +158,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
         val port = NativeBridge.nativeStart(newHandle, PREFERRED_PORT)
         if (port < 0) {
             NativeBridge.nativeDestroy(newHandle)
-            fail("The AirPlay listener could not be started.")
+            fail(appContext.getString(R.string.error_listener))
             return
         }
 
@@ -138,7 +189,8 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
             },
             onFailed = { type, errorCode ->
                 if (myGeneration == generation) {
-                    fail("Could not announce $type on the network (error $errorCode).")
+                    Log.e(TAG, "could not announce $type")
+                    fail(appContext.getString(R.string.error_announce, errorCode))
                 }
             },
         )
@@ -198,6 +250,7 @@ class ServerController(context: Context, private val identity: Identity) : AirPl
                 it
             }
         }
+        applyPendingName()
     }
 
     // ---- AirPlayEvents: called on UxPlay's threads ----

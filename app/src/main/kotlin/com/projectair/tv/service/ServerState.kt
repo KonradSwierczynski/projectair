@@ -52,6 +52,8 @@ data class ServerState(
     val deviceName: String = "",
     /** The name the system actually announced, which differs after a name conflict. */
     val advertisedName: String? = null,
+    /** A new name that takes effect once the current session has ended. */
+    val pendingDeviceName: String? = null,
     val port: Int = 0,
     val deviceId: String = "",
     val client: ClientInfo? = null,

@@ -15,6 +15,10 @@ class ProjectAirApp : Application() {
     lateinit var controller: ServerController
         private set
 
+    /** Whether the app's own screen is currently showing. */
+    @Volatile
+    var uiVisible = false
+
     override fun onCreate() {
         super.onCreate()
         settings = SettingsStore(this)

@@ -2,6 +2,8 @@ package com.projectair.tv.ui
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,18 +26,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.projectair.tv.R
 import com.projectair.tv.data.SettingsStore
 import com.projectair.tv.service.Phase
 import com.projectair.tv.service.ServerState
 import java.net.Inet4Address
+import java.text.DateFormat
+import java.util.Date
 
 /** First screen: what the receiver is doing, and the switch that turns it on and off. */
 @Composable
@@ -43,10 +48,12 @@ fun HomeScreen(
     state: ServerState,
     settings: SettingsStore,
     onSetEnabled: (Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val enabled by settings.airPlayEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val startOnBoot by settings.startOnBoot.collectAsStateWithLifecycle(initialValue = true)
     val context = LocalContext.current
-    val ipAddress = remember(state.phase, state.port) { localIpv4Address(context) }
+    val network = remember(state.phase, state.port) { localNetwork(context) }
     val toggleFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { toggleFocus.requestFocus() }
@@ -55,10 +62,10 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 64.dp, vertical = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Text(
-            text = "ProjectAIR",
+            text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.SemiBold,
         )
@@ -72,43 +79,69 @@ fun HomeScreen(
                 .padding(horizontal = 28.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            DetailRow("Name", state.advertisedName ?: state.deviceName.ifEmpty { "–" })
             DetailRow(
-                "Address",
+                stringResource(R.string.detail_name),
+                state.advertisedName ?: state.deviceName.ifEmpty { "–" },
+            )
+            DetailRow(
+                stringResource(R.string.detail_network),
                 when {
-                    ipAddress == null -> "No network"
-                    state.port > 0 -> "$ipAddress : ${state.port}"
-                    else -> ipAddress
+                    network == null -> stringResource(R.string.network_none)
+                    state.port > 0 -> listOf(
+                        stringResource(network.type),
+                        network.address,
+                        stringResource(R.string.network_port, state.port),
+                    ).joinToString(SEPARATOR)
+                    else -> stringResource(network.type) + SEPARATOR + network.address
                 },
             )
-            DetailRow("Device ID", state.deviceId.ifEmpty { "–" })
             state.client?.let { client ->
-                DetailRow("Connected", "${client.name}  (${client.model})")
+                DetailRow(
+                    stringResource(R.string.detail_connected),
+                    listOf(
+                        client.name,
+                        client.model,
+                        stringResource(R.string.since_time, formatTime(client.connectedAtMs)),
+                    ).joinToString(SEPARATOR),
+                )
             }
             if (state.stream.videoCodec != null || state.stream.audioCodec != null) {
-                DetailRow("Stream", streamSummary(state))
+                DetailRow(stringResource(R.string.detail_stream), streamSummary(state))
+            }
+            if (state.startedAtMs > 0) {
+                DetailRow(
+                    stringResource(R.string.detail_running),
+                    stringResource(R.string.since_time, formatTime(state.startedAtMs)) + SEPARATOR +
+                        stringResource(if (startOnBoot) R.string.boot_start_on else R.string.boot_start_off),
+                )
             }
         }
 
         Spacer(Modifier.weight(1f))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = if (enabled) {
+                stringResource(
+                    R.string.hint_connect,
+                    state.advertisedName ?: state.deviceName.ifEmpty { stringResource(R.string.app_name) },
+                )
+            } else {
+                stringResource(R.string.hint_off)
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            color = Palette.TextMuted,
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Button(
                 onClick = { onSetEnabled(!enabled) },
                 modifier = Modifier.focusRequester(toggleFocus),
             ) {
-                Text(if (enabled) "Turn AirPlay off" else "Turn AirPlay on")
+                Text(stringResource(if (enabled) R.string.action_turn_off else R.string.action_turn_on))
             }
-            Spacer(Modifier.width(24.dp))
-            Text(
-                text = if (enabled) {
-                    "On your iPhone, iPad or Mac: Control Centre → Screen Mirroring → choose this projector."
-                } else {
-                    "AirPlay is off. The projector is not visible to Apple devices."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = Palette.TextMuted,
-            )
+            Button(onClick = onOpenSettings) {
+                Text(stringResource(R.string.action_settings))
+            }
         }
     }
 }
@@ -116,12 +149,36 @@ fun HomeScreen(
 @Composable
 private fun StatusCard(state: ServerState) {
     val (color, title, detail) = when (state.phase) {
-        Phase.OFF -> Triple(Palette.Idle, "Off", "AirPlay is switched off")
-        Phase.STARTING -> Triple(Palette.Warn, "Starting", "Getting ready…")
-        Phase.READY -> Triple(Palette.Good, "Ready", "Visible on the network, waiting for a device")
-        Phase.CONNECTED -> Triple(Palette.Brand, "Connected", state.client?.name ?: "A device is connected")
-        Phase.MIRRORING -> Triple(Palette.Brand, "Mirroring", state.client?.name ?: "Receiving a screen")
-        Phase.ERROR -> Triple(Palette.Bad, "Problem", state.error ?: "Something went wrong")
+        Phase.OFF -> Triple(
+            Palette.Idle,
+            stringResource(R.string.status_off),
+            stringResource(R.string.status_off_detail),
+        )
+        Phase.STARTING -> Triple(
+            Palette.Warn,
+            stringResource(R.string.status_starting),
+            stringResource(R.string.status_starting_detail),
+        )
+        Phase.READY -> Triple(
+            Palette.Good,
+            stringResource(R.string.status_ready),
+            stringResource(R.string.status_ready_detail),
+        )
+        Phase.CONNECTED -> Triple(
+            Palette.Brand,
+            stringResource(R.string.status_connected),
+            state.client?.name ?: stringResource(R.string.status_connected_detail),
+        )
+        Phase.MIRRORING -> Triple(
+            Palette.Brand,
+            stringResource(R.string.status_mirroring),
+            state.client?.name ?: stringResource(R.string.status_mirroring_detail),
+        )
+        Phase.ERROR -> Triple(
+            Palette.Bad,
+            stringResource(R.string.status_error),
+            state.error ?: stringResource(R.string.status_error_detail),
+        )
     }
     Row(
         modifier = Modifier
@@ -145,7 +202,7 @@ private fun StatusCard(state: ServerState) {
 }
 
 @Composable
-private fun DetailRow(label: String, value: String, valueColor: Color = Palette.Text) {
+private fun DetailRow(label: String, value: String) {
     Row {
         Text(
             text = label,
@@ -153,29 +210,50 @@ private fun DetailRow(label: String, value: String, valueColor: Color = Palette.
             style = MaterialTheme.typography.bodyLarge,
             color = Palette.TextMuted,
         )
-        Text(text = value, style = MaterialTheme.typography.bodyLarge, color = valueColor)
+        Text(text = value, style = MaterialTheme.typography.bodyLarge, color = Palette.Text)
     }
 }
 
+@Composable
 private fun streamSummary(state: ServerState): String {
     val stream = state.stream
     val parts = mutableListOf<String>()
     stream.videoCodec?.let { codec ->
         parts += if (stream.width > 0) "$codec ${stream.width}×${stream.height}" else codec
     }
-    if (stream.framesRendered > 0) parts += "${stream.framesRendered} frames shown"
-    if (stream.videoPacketsDropped > 0) parts += "${stream.videoPacketsDropped} dropped"
+    if (stream.framesRendered > 0) {
+        parts += stringResource(R.string.stream_frames_shown, stream.framesRendered)
+    }
+    if (stream.videoPacketsDropped > 0) {
+        parts += stringResource(R.string.stream_frames_dropped, stream.videoPacketsDropped)
+    }
     stream.audioCodec?.let { parts += it }
-    return parts.joinToString("  ·  ")
+    return parts.joinToString(SEPARATOR)
 }
 
-/** The projector's IPv4 address on the active network, or null when offline. */
-private fun localIpv4Address(context: Context): String? {
+private const val SEPARATOR = "  ·  "
+
+private fun formatTime(timeMs: Long): String =
+    DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(timeMs))
+
+private class LocalNetwork(@param:StringRes val type: Int, val address: String)
+
+/** The active network and the projector's IPv4 address on it, or null when offline. */
+private fun localNetwork(context: Context): LocalNetwork? {
     val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return null
     val network = connectivity.activeNetwork ?: return null
-    return connectivity.getLinkProperties(network)
+    val address = connectivity.getLinkProperties(network)
         ?.linkAddresses
         ?.firstOrNull { it.address is Inet4Address }
         ?.address
         ?.hostAddress
+        ?: return null
+    val capabilities = connectivity.getNetworkCapabilities(network)
+    val type = when {
+        capabilities == null -> R.string.network_other
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> R.string.network_wifi
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> R.string.network_ethernet
+        else -> R.string.network_other
+    }
+    return LocalNetwork(type, address)
 }

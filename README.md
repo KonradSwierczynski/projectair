@@ -6,6 +6,17 @@ It makes the projector show up under *Screen Mirroring* on iPhones, iPads and Ma
 The AirPlay protocol is handled by [UxPlay](https://github.com/FDH2/UxPlay); ProjectAIR wraps its
 library in an Android TV app.
 
+## What it does
+
+- Screen mirroring from iPhone, iPad and Mac, with sound
+- Device name editable in the app; the new name is announced within seconds
+- AirPlay on/off switch: off means invisible on the network and nothing running
+- Status screen: state, announced name, network address, connected device, stream details
+- Starts with the projector and restarts itself after an app update
+- Can come to the front by itself when mirroring starts, and step back afterwards
+- Back during mirroring asks whether to disconnect the device
+- English, Polish, German, French, Spanish, Italian and Dutch; follows the system language
+
 ## Status
 
 | Milestone | State |
@@ -13,10 +24,26 @@ library in an Android TV app.
 | M0 – toolchain, project scaffold | done |
 | M1 – native core, projector visible on Apple devices | done, verified on the projector |
 | M2 – mirroring with sound | picture and sound confirmed from an iPhone; rotation, reconnects and lip-sync not yet checked |
-| M3 – settings UI (device name, on/off, start on boot) | not started |
+| M3 – settings UI | renaming, on/off and restart after an update verified on the projector |
+
+Not yet verified on the projector: starting at boot (needs a projector restart), opening
+automatically when mirroring starts, and the stop-mirroring dialog.
+
+The translations were written together with the code and have not been reviewed by native
+speakers.
 
 Tested on an XGIMI MoGo 2 Pro (model XK10T, Android 14, 32-bit userspace, hardware decoder
 `OMX.MS.AVC.Decoder`).
+
+## Opening automatically when mirroring starts
+
+Android only lets a background service open a screen for apps that may appear on top of
+others. Allow it once under Settings → *Allow appearing on top* in the app. If a projector
+has no such system screen, grant it from a computer instead:
+
+```bash
+adb shell appops set com.projectair.tv SYSTEM_ALERT_WINDOW allow
+```
 
 ## Limits
 
@@ -64,8 +91,10 @@ app/src/main/kotlin/com/projectair/tv/
   core/                      JNI bridge and event interface
   service/                   foreground service, server controller, state model
   discovery/                 network announcement (NsdManager)
+  media/                     video decoder and audio player
   data/                      settings and device identity
   ui/                        Compose for TV screens
+app/src/main/res/values-*/   translations
 ```
 
 ## Licence

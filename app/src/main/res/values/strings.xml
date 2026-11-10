@@ -1,7 +1,92 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ProjectAIR</string>
+    <string name="app_name" translatable="false">ProjectAIR</string>
+
+    <!-- Foreground service notification -->
     <string name="notification_channel_name">AirPlay receiver</string>
     <string name="notification_title">ProjectAIR is running</string>
     <string name="notification_text">Ready to receive AirPlay from Apple devices</string>
+
+    <!-- Status card -->
+    <string name="status_off">Off</string>
+    <string name="status_off_detail">AirPlay is switched off</string>
+    <string name="status_starting">Starting</string>
+    <string name="status_starting_detail">Getting ready…</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_ready_detail">Visible on the network, waiting for a device</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_connected_detail">A device is connected</string>
+    <string name="status_mirroring">Mirroring</string>
+    <string name="status_mirroring_detail">Receiving a screen</string>
+    <string name="status_error">Problem</string>
+    <string name="status_error_detail">Something went wrong</string>
+
+    <!-- Home screen: detail rows -->
+    <string name="detail_name">Name</string>
+    <string name="detail_network">Network</string>
+    <string name="detail_connected">Connected</string>
+    <string name="detail_stream">Stream</string>
+    <string name="detail_running">Running</string>
+    <string name="network_none">Not connected</string>
+    <string name="network_wifi">Wi-Fi</string>
+    <string name="network_ethernet">Ethernet</string>
+    <string name="network_other">Network</string>
+    <!-- %1$d: TCP port number -->
+    <string name="network_port">port %1$d</string>
+    <!-- %1$s: a time of day, e.g. 21:45 -->
+    <string name="since_time">since %1$s</string>
+    <string name="boot_start_on">starts with the projector</string>
+    <string name="boot_start_off">does not start with the projector</string>
+    <string name="stream_frames_shown">frames shown: %1$d</string>
+    <string name="stream_frames_dropped">dropped: %1$d</string>
+
+    <!-- Home screen: hint and buttons. "Control Center" and "Screen Mirroring" are
+         the names Apple uses for these in iOS; use Apple's wording in each language. -->
+    <string name="hint_connect">On your iPhone, iPad or Mac: Control Center → Screen Mirroring → %1$s</string>
+    <string name="hint_off">AirPlay is off. The projector is not visible to Apple devices.</string>
+    <string name="action_turn_off">Turn AirPlay off</string>
+    <string name="action_turn_on">Turn AirPlay on</string>
+    <string name="action_settings">Settings</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="setting_name">Device name</string>
+    <string name="setting_name_detail">Shown in the AirPlay list on Apple devices</string>
+    <!-- %1$s: the new device name -->
+    <string name="setting_name_pending">Changes to “%1$s” when the connected device leaves</string>
+    <string name="setting_airplay">AirPlay</string>
+    <string name="setting_airplay_on">The projector is visible to Apple devices on this network</string>
+    <string name="setting_airplay_off">Off: the projector is not visible and nothing is running</string>
+    <string name="setting_boot">Start with the projector</string>
+    <string name="setting_boot_detail">Be ready as soon as the projector is switched on, without opening this app</string>
+    <string name="setting_auto_open">Open when mirroring starts</string>
+    <string name="setting_auto_open_off">Mirroring only shows while this app is open</string>
+    <string name="setting_auto_open_on">Comes to the front from any screen, and steps back afterwards</string>
+    <string name="setting_auto_open_needs_permission">Needs permission to appear on top of other apps</string>
+    <string name="setting_overlay">Allow appearing on top</string>
+    <string name="setting_overlay_detail">Opens the system setting where you can allow it</string>
+    <string name="setting_overlay_denied">Not allowed</string>
+    <string name="setting_about">About</string>
+    <!-- %1$s: UxPlay version number -->
+    <string name="setting_about_detail">AirPlay protocol by UxPlay %1$s · GPL-3.0 · not affiliated with Apple</string>
+
+    <!-- Device name editor -->
+    <string name="name_editor_detail">This is the name Apple devices show in their AirPlay list.</string>
+    <string name="name_editor_limit">That is the longest name the network allows.</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- Mirroring screen -->
+    <string name="stop_title">Stop mirroring?</string>
+    <string name="stop_detail_unknown">The connected device will be disconnected.</string>
+    <!-- %1$s: name of the connected device, e.g. "Anna's iPhone" -->
+    <string name="stop_detail">%1$s will be disconnected.</string>
+    <string name="action_stop_mirroring">Stop mirroring</string>
+    <string name="action_keep_watching">Keep watching</string>
+
+    <!-- Errors shown on the status card -->
+    <string name="error_engine">The AirPlay engine could not be started.</string>
+    <string name="error_listener">The AirPlay listener could not be started.</string>
+    <!-- %1$d: system error code -->
+    <string name="error_announce">The projector could not be announced on the network (error %1$d).</string>
 </resources>

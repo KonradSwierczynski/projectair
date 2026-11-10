@@ -26,12 +26,30 @@ class SettingsStore(private val context: Context) {
         .map { it[AIRPLAY_ENABLED] ?: true }
         .distinctUntilChanged()
 
+    /** Whether the receiver starts by itself when the projector is switched on. */
+    val startOnBoot: Flow<Boolean> = context.dataStore.data
+        .map { it[START_ON_BOOT] ?: true }
+        .distinctUntilChanged()
+
+    /** Whether the app comes to the front by itself when a device starts mirroring. */
+    val autoOpen: Flow<Boolean> = context.dataStore.data
+        .map { it[AUTO_OPEN] ?: true }
+        .distinctUntilChanged()
+
     suspend fun setDeviceName(name: String) {
         context.dataStore.edit { it[DEVICE_NAME] = name }
     }
 
     suspend fun setAirPlayEnabled(enabled: Boolean) {
         context.dataStore.edit { it[AIRPLAY_ENABLED] = enabled }
+    }
+
+    suspend fun setStartOnBoot(enabled: Boolean) {
+        context.dataStore.edit { it[START_ON_BOOT] = enabled }
+    }
+
+    suspend fun setAutoOpen(enabled: Boolean) {
+        context.dataStore.edit { it[AUTO_OPEN] = enabled }
     }
 
     companion object {
@@ -45,6 +63,8 @@ class SettingsStore(private val context: Context) {
 
         private val DEVICE_NAME = stringPreferencesKey("device_name")
         private val AIRPLAY_ENABLED = booleanPreferencesKey("airplay_enabled")
+        private val START_ON_BOOT = booleanPreferencesKey("start_on_boot")
+        private val AUTO_OPEN = booleanPreferencesKey("auto_open")
 
         /** Trims [name] and cuts it to the advertised length limit without splitting a character. */
         fun sanitizeDeviceName(name: String): String {

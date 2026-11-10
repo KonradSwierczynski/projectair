@@ -7,6 +7,9 @@ package com.projectair.tv.core
  * from the same thread, and never from inside an [AirPlayEvents] callback.
  */
 object NativeBridge {
+    /** Version of the UxPlay sources in third_party/UxPlay. */
+    const val UXPLAY_VERSION = "1.73.7"
+
     const val SERVICE_RAOP = 0
     const val SERVICE_AIRPLAY = 1
 
