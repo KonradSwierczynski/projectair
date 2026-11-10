@@ -1,0 +1,34 @@
+Accept the 20-byte SRP proof in PIN pairing (pair-setup-pin, step 2).
+
+UxPlay v1.73.7 rejects the client's SRP-6a proof unless it is exactly
+sizeof(proof) = 64 bytes long. The SRP hash is SHA-1 (SRP_SHA in pairing.h),
+so a valid proof is 20 bytes and every PIN pairing fails with 470. Accept any
+proof that fits the buffer, copy only the bytes received, and free what the
+early exit used to leak.
+
+Same fix as patch 0008 of jqssun/android-airplay-server (GPL-3.0).
+
+--- a/lib/raop_handlers.h
++++ b/lib/raop_handlers.h
+@@ -358,8 +358,11 @@
+         uint64_t client_proof_len = 0;
+         plist_get_data_val(req_pk_node, &client_pk, &client_pk_len); 
+         plist_get_data_val(req_proof_node, &client_proof, &client_proof_len);
+-        if (client_proof_len != sizeof(proof)) {
++        if (client_proof_len > sizeof(proof)) {
+             logger_log(raop->logger, LOGGER_ERR, "Client Authentication Failure (client_proof_len %d invalid)", (int) client_proof_len);
++            free (client_proof);
++            free (client_pk);
++            plist_free(req_root_node);
+             goto authentication_failed;
+         }
+         if (logger_debug) {
+@@ -367,7 +370,7 @@
+             logger_log(raop->logger, LOGGER_DEBUG, "client SRP6a proof <M> :\n%s", str);	    
+             free (str);
+         }
+-        memcpy(proof, client_proof, sizeof(proof));
++        memcpy(proof, client_proof, client_proof_len);
+         free (client_proof);
+         int ret = srp_validate_proof(conn->session, raop->pairing, (const unsigned char *) client_pk,
+                                      (int) client_pk_len, proof, (int) client_proof_len, (int) sizeof(proof));

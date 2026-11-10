@@ -9,7 +9,55 @@ project(projectair C)
 set(CMAKE_C_STANDARD 17)
 
 set(THIRD_PARTY ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
-set(UXPLAY_LIB ${THIRD_PARTY}/UxPlay/lib)
+
+# ---------- UxPlay sources, patched ----------
+# The submodule stays untouched: its lib/ is copied into the build directory
+# and the patches in patches/ are applied there, in file name order. CMake
+# re-runs this step whenever a patch, the patch directory or a file of the
+# submodule's lib/ changes (a submodule update included); files that come out
+# the same keep their time stamps, so only what really changed is recompiled.
+set(UXPLAY_PRISTINE ${THIRD_PARTY}/UxPlay/lib)
+set(UXPLAY_PATCH_DIR ${CMAKE_CURRENT_SOURCE_DIR}/patches)
+set(UXPLAY_STAGING ${CMAKE_CURRENT_BINARY_DIR}/uxplay-staging)
+set(UXPLAY_PATCHED ${CMAKE_CURRENT_BINARY_DIR}/uxplay-patched)
+set(UXPLAY_LIB ${UXPLAY_PATCHED}/lib)
+
+find_program(PATCH_EXECUTABLE patch REQUIRED)
+file(GLOB UXPLAY_PATCHES ${UXPLAY_PATCH_DIR}/*.patch)
+list(SORT UXPLAY_PATCHES)
+file(GLOB_RECURSE UXPLAY_PRISTINE_FILES LIST_DIRECTORIES false RELATIVE ${UXPLAY_PRISTINE} ${UXPLAY_PRISTINE}/*)
+set(UXPLAY_WATCHED ${UXPLAY_PATCH_DIR} ${UXPLAY_PRISTINE} ${UXPLAY_PATCHES})
+foreach(rel ${UXPLAY_PRISTINE_FILES})
+    list(APPEND UXPLAY_WATCHED ${UXPLAY_PRISTINE}/${rel})
+endforeach()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${UXPLAY_WATCHED})
+
+file(REMOVE_RECURSE ${UXPLAY_STAGING})
+file(MAKE_DIRECTORY ${UXPLAY_STAGING})
+file(COPY ${UXPLAY_PRISTINE} DESTINATION ${UXPLAY_STAGING})
+foreach(patch_file ${UXPLAY_PATCHES})
+    execute_process(
+        COMMAND ${PATCH_EXECUTABLE} -p1 --forward --batch -i ${patch_file}
+        WORKING_DIRECTORY ${UXPLAY_STAGING}
+        RESULT_VARIABLE patch_result
+        OUTPUT_VARIABLE patch_output
+        ERROR_VARIABLE patch_output
+    )
+    if(NOT patch_result EQUAL 0)
+        message(FATAL_ERROR "UxPlay patch ${patch_file} does not apply:\n${patch_output}")
+    endif()
+    message(STATUS "applied UxPlay patch ${patch_file}")
+endforeach()
+file(GLOB_RECURSE UXPLAY_STAGED_FILES LIST_DIRECTORIES false RELATIVE ${UXPLAY_STAGING} ${UXPLAY_STAGING}/*)
+foreach(rel ${UXPLAY_STAGED_FILES})
+    # leftovers of patch runs are not sources
+    if(rel MATCHES "\\.(orig|rej)$")
+        continue()
+    endif()
+    get_filename_component(rel_dir ${rel} DIRECTORY)
+    file(MAKE_DIRECTORY ${UXPLAY_PATCHED}/${rel_dir})
+    file(COPY_FILE ${UXPLAY_STAGING}/${rel} ${UXPLAY_PATCHED}/${rel} ONLY_IF_DIFFERENT)
+endforeach()
 
 # ---------- OpenSSL (libcrypto, built from source, linked statically) ----------
 # openssl-cmake runs a Python helper script. CMake 3.22's FindPython gives up on
@@ -90,7 +138,7 @@ target_include_directories(playfair PUBLIC ${UXPLAY_LIB}/playfair)
 target_compile_options(playfair PRIVATE -w)
 
 # ---------- UxPlay protocol library ----------
-# Everything in lib/ except dnssd.c, which dnssd_android.c replaces.
+# Everything in lib/ (the patched copy) except dnssd.c, which dnssd_android.c replaces.
 add_library(airplay STATIC
     ${UXPLAY_LIB}/airplay_video.c
     ${UXPLAY_LIB}/byteutils.c
