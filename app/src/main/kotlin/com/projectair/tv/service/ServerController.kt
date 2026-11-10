@@ -1,0 +1,318 @@
+package com.projectair.tv.service
+
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.SystemClock
+import android.util.Log
+import android.view.Display
+import com.projectair.tv.BuildConfig
+import com.projectair.tv.core.AirPlayEvents
+import com.projectair.tv.core.NativeBridge
+import com.projectair.tv.data.Identity
+import com.projectair.tv.discovery.MdnsService
+import com.projectair.tv.discovery.NsdAdvertiser
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * Owns the native AirPlay server and its network announcement, and turns the
+ * native events into a [ServerState] the UI can observe.
+ *
+ * All native calls run on one dedicated thread; the event callbacks arrive on
+ * UxPlay's threads and only touch thread-safe state.
+ */
+class ServerController(context: Context, private val identity: Identity) : AirPlayEvents {
+    private val appContext = context.applicationContext
+    private val executor = Executors.newSingleThreadExecutor { Thread(it, "airplay-server") }
+    private val advertiser = NsdAdvertiser(appContext)
+
+    private val _state = MutableStateFlow(ServerState())
+    val state: StateFlow<ServerState> = _state.asStateFlow()
+
+    // Only touched on the executor thread.
+    private var handle = 0L
+    private var runningName: String? = null
+
+    /** Bumped on every start/stop so late callbacks of an old server are ignored. */
+    @Volatile
+    private var generation = 0
+
+    private val videoFrames = AtomicLong()
+    private val videoBytes = AtomicLong()
+    private val audioFrames = AtomicLong()
+    private val lastStatsPublishMs = AtomicLong()
+
+    /** Starts the server as [deviceName], or restarts it if it runs under another name. */
+    fun start(deviceName: String) {
+        executor.execute {
+            if (handle != 0L && runningName == deviceName) return@execute
+            stopOnThread()
+            startOnThread(deviceName)
+        }
+    }
+
+    fun stop() {
+        executor.execute { stopOnThread() }
+    }
+
+    private fun startOnThread(deviceName: String) {
+        val myGeneration = ++generation
+        _state.value = ServerState(
+            phase = Phase.STARTING,
+            deviceName = deviceName,
+            deviceId = identity.deviceId,
+        )
+
+        val newHandle = try {
+            NativeBridge.nativeCreate(
+                this,
+                identity.hwAddress,
+                deviceName,
+                identity.keyFile.absolutePath,
+                true,
+                BuildConfig.DEBUG,
+            )
+        } catch (e: UnsatisfiedLinkError) {
+            Log.e(TAG, "native library could not be loaded", e)
+            0L
+        }
+        if (newHandle == 0L) {
+            fail("The AirPlay engine could not be initialised.")
+            return
+        }
+
+        val display = displayMode()
+        NativeBridge.nativeSetDisplay(newHandle, display.width, display.height, display.refreshRate, MAX_FPS)
+
+        val port = NativeBridge.nativeStart(newHandle, PREFERRED_PORT)
+        if (port < 0) {
+            NativeBridge.nativeDestroy(newHandle)
+            fail("The AirPlay listener could not be started.")
+            return
+        }
+
+        handle = newHandle
+        runningName = deviceName
+        _state.update { it.copy(port = port, startedAtMs = System.currentTimeMillis()) }
+        Log.i(TAG, "server \"$deviceName\" listening on port $port (${display.width}x${display.height}@${display.refreshRate})")
+
+        val raopName = NativeBridge.nativeGetRaopServiceName(newHandle)
+            ?: (identity.deviceId.replace(":", "") + "@" + deviceName)
+        val services = listOf(
+            MdnsService(deviceName, NsdAdvertiser.TYPE_AIRPLAY, port,
+                NativeBridge.txtRecord(newHandle, NativeBridge.SERVICE_AIRPLAY)),
+            MdnsService(raopName, NsdAdvertiser.TYPE_RAOP, port,
+                NativeBridge.txtRecord(newHandle, NativeBridge.SERVICE_RAOP)),
+        )
+        advertiser.register(
+            services,
+            onRegistered = { type, name ->
+                if (myGeneration == generation && type == NsdAdvertiser.TYPE_AIRPLAY) {
+                    _state.update {
+                        it.copy(
+                            advertisedName = name,
+                            phase = if (it.phase == Phase.STARTING) Phase.READY else it.phase,
+                        )
+                    }
+                }
+            },
+            onFailed = { type, errorCode ->
+                if (myGeneration == generation) {
+                    fail("Could not announce $type on the network (error $errorCode).")
+                }
+            },
+        )
+    }
+
+    private fun stopOnThread() {
+        generation++
+        advertiser.unregister()
+        if (handle != 0L) {
+            NativeBridge.nativeStop(handle)
+            NativeBridge.nativeDestroy(handle)
+            handle = 0L
+            Log.i(TAG, "server stopped")
+        }
+        runningName = null
+        _state.update { ServerState(phase = Phase.OFF, deviceName = it.deviceName, deviceId = identity.deviceId) }
+    }
+
+    private fun fail(message: String) {
+        Log.e(TAG, message)
+        _state.update { it.copy(phase = Phase.ERROR, error = message) }
+    }
+
+    private data class DisplayMode(val width: Int, val height: Int, val refreshRate: Int)
+
+    /** The size announced to senders: the panel's own, capped at 1080p for H.264 mirroring. */
+    private fun displayMode(): DisplayMode {
+        val mode = appContext.getSystemService(DisplayManager::class.java)
+            ?.getDisplay(Display.DEFAULT_DISPLAY)?.mode
+        var width = mode?.physicalWidth ?: 1920
+        var height = mode?.physicalHeight ?: 1080
+        if (width < height) {
+            val swap = width
+            width = height
+            height = swap
+        }
+        if (width > 1920 || height > 1080) {
+            width = 1920
+            height = 1080
+        }
+        val refreshRate = (mode?.refreshRate ?: 60f).roundToInt().coerceIn(24, 60)
+        return DisplayMode(width, height, refreshRate)
+    }
+
+    private fun endSession() {
+        _state.update {
+            if (it.phase == Phase.CONNECTED || it.phase == Phase.MIRRORING) {
+                it.copy(phase = Phase.READY, client = null, stream = StreamInfo())
+            } else {
+                it
+            }
+        }
+    }
+
+    // ---- AirPlayEvents: called on UxPlay's threads ----
+
+    private val openConnections = AtomicLong()
+
+    override fun onConnectionInit() {
+        openConnections.incrementAndGet()
+    }
+
+    override fun onConnectionDestroy() {
+        if (openConnections.decrementAndGet() <= 0) {
+            openConnections.set(0)
+            endSession()
+        }
+    }
+
+    override fun onConnectionReset(reason: Int) {
+        Log.w(TAG, "connection reset (reason $reason)")
+        // must not run on the calling thread: the reset joins UxPlay's threads
+        executor.execute {
+            if (handle != 0L) {
+                NativeBridge.nativeResetConnections(handle)
+            }
+            openConnections.set(0)
+            endSession()
+        }
+    }
+
+    override fun onConnectionFeedback() = Unit
+
+    override fun onClientRequest(deviceId: String, model: String, name: String): Boolean {
+        Log.i(TAG, "session request from \"$name\" ($model, $deviceId)")
+        videoFrames.set(0)
+        videoBytes.set(0)
+        audioFrames.set(0)
+        _state.update {
+            it.copy(
+                phase = if (it.phase == Phase.MIRRORING) Phase.MIRRORING else Phase.CONNECTED,
+                client = ClientInfo(name, model, deviceId, System.currentTimeMillis()),
+                stream = StreamInfo(),
+            )
+        }
+        return true
+    }
+
+    override fun onDisplayPin(pin: String) {
+        Log.i(TAG, "PIN requested (PIN pairing is not enabled yet)")
+    }
+
+    override fun onMirrorRunning(running: Boolean) {
+        _state.update {
+            when {
+                it.phase == Phase.OFF || it.phase == Phase.ERROR -> it
+                running -> it.copy(phase = Phase.MIRRORING)
+                it.client != null -> it.copy(phase = Phase.CONNECTED)
+                else -> it.copy(phase = Phase.READY)
+            }
+        }
+    }
+
+    override fun onVideoCodec(h265: Boolean): Boolean {
+        _state.update { it.copy(stream = it.stream.copy(videoCodec = if (h265) "H.265" else "H.264")) }
+        // H.265 is not advertised, so a sender should never pick it
+        return !h265
+    }
+
+    override fun onVideoSize(sourceWidth: Float, sourceHeight: Float, width: Float, height: Float) {
+        _state.update {
+            it.copy(stream = it.stream.copy(width = sourceWidth.roundToInt(), height = sourceHeight.roundToInt()))
+        }
+    }
+
+    override fun onVideoData(data: ByteArray, ntpTimeNs: Long, h265: Boolean) {
+        // Decoding arrives with the mirroring milestone; for now only count.
+        videoFrames.incrementAndGet()
+        videoBytes.addAndGet(data.size.toLong())
+        publishStreamStats()
+    }
+
+    override fun onVideoReset(type: Int) = Unit
+
+    override fun onVideoPause() = Unit
+
+    override fun onVideoResume() = Unit
+
+    override fun onVideoFlush() = Unit
+
+    override fun onAudioFormat(ct: Int, samplesPerFrame: Int, usingScreen: Boolean, isMedia: Boolean) {
+        val codec = when (ct) {
+            2 -> "ALAC"
+            4 -> "AAC-LC"
+            8 -> "AAC-ELD"
+            else -> "type $ct"
+        }
+        _state.update { it.copy(stream = it.stream.copy(audioCodec = codec)) }
+    }
+
+    override fun onAudioData(data: ByteArray, ct: Int, ntpTimeNs: Long, sequence: Int) {
+        audioFrames.incrementAndGet()
+        publishStreamStats()
+    }
+
+    override fun onAudioFlush() = Unit
+
+    override fun onAudioVolume(db: Float) = Unit
+
+    override fun onAudioStop() = Unit
+
+    override fun onMetadata(data: ByteArray) = Unit
+
+    override fun onCoverArt(data: ByteArray) = Unit
+
+    override fun onProgress(start: Long, current: Long, end: Long) = Unit
+
+    override fun onRemoteControlId(dacpId: String, activeRemote: String) = Unit
+
+    /** Copies the frame counters into the state at most once a second. */
+    private fun publishStreamStats() {
+        val now = SystemClock.elapsedRealtime()
+        val last = lastStatsPublishMs.get()
+        if (now - last < STATS_INTERVAL_MS || !lastStatsPublishMs.compareAndSet(last, now)) return
+        _state.update {
+            it.copy(
+                stream = it.stream.copy(
+                    videoFrames = videoFrames.get(),
+                    videoBytes = videoBytes.get(),
+                    audioFrames = audioFrames.get(),
+                ),
+            )
+        }
+    }
+
+    private companion object {
+        const val TAG = "ProjectAIR"
+        const val PREFERRED_PORT = 7000
+        const val MAX_FPS = 30
+        const val STATS_INTERVAL_MS = 1000L
+    }
+}

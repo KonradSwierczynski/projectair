@@ -1,0 +1,56 @@
+package com.projectair.tv.service
+
+/** What the receiver is doing right now. */
+enum class Phase {
+    /** AirPlay is switched off; nothing is listening. */
+    OFF,
+
+    /** The server is starting and not yet visible on the network. */
+    STARTING,
+
+    /** Visible on the network, waiting for a device. */
+    READY,
+
+    /** A device is connected but not sending video. */
+    CONNECTED,
+
+    /** A device is mirroring its screen. */
+    MIRRORING,
+
+    /** The server could not start; see [ServerState.error]. */
+    ERROR,
+}
+
+/** The Apple device currently connected. */
+data class ClientInfo(
+    val name: String,
+    val model: String,
+    val deviceId: String,
+    val connectedAtMs: Long,
+)
+
+/** Details of the stream being received. */
+data class StreamInfo(
+    val videoCodec: String? = null,
+    val width: Int = 0,
+    val height: Int = 0,
+    val videoFrames: Long = 0,
+    val videoBytes: Long = 0,
+    val audioCodec: String? = null,
+    val audioFrames: Long = 0,
+)
+
+/** Snapshot of the receiver, observed by the UI. */
+data class ServerState(
+    val phase: Phase = Phase.OFF,
+    /** The name the server was started with. */
+    val deviceName: String = "",
+    /** The name the system actually announced, which differs after a name conflict. */
+    val advertisedName: String? = null,
+    val port: Int = 0,
+    val deviceId: String = "",
+    val client: ClientInfo? = null,
+    val stream: StreamInfo = StreamInfo(),
+    val error: String? = null,
+    val startedAtMs: Long = 0,
+)

@@ -1,0 +1,56 @@
+package com.projectair.tv.core
+
+/**
+ * JNI entry points of `libprojectair.so` (see `native_bridge.c`).
+ *
+ * A handle identifies one native server. All calls for a handle must come
+ * from the same thread, and never from inside an [AirPlayEvents] callback.
+ */
+object NativeBridge {
+    const val SERVICE_RAOP = 0
+    const val SERVICE_AIRPLAY = 1
+
+    init {
+        System.loadLibrary("projectair")
+    }
+
+    /** Returns a handle, or 0 on failure. [hwAddr] must be 6 bytes. */
+    external fun nativeCreate(
+        events: AirPlayEvents,
+        hwAddr: ByteArray,
+        name: String,
+        keyFile: String,
+        nohold: Boolean,
+        debugLog: Boolean,
+    ): Long
+
+    external fun nativeSetDisplay(handle: Long, width: Int, height: Int, refreshRate: Int, maxFps: Int)
+
+    external fun nativeSetFeature(handle: Long, bit: Int, enabled: Boolean)
+
+    external fun nativeSetInitialVolume(handle: Long, volumeDb: Float)
+
+    /** Returns the bound TCP port, or -1 on failure. */
+    external fun nativeStart(handle: Long, port: Int): Int
+
+    /** Drops all client connections and reopens the listener. Returns the port, or -1. */
+    external fun nativeResetConnections(handle: Long): Int
+
+    external fun nativeStop(handle: Long)
+
+    external fun nativeDestroy(handle: Long)
+
+    /** Flat `[key0, value0, key1, value1, ...]` array; valid after [nativeStart]. */
+    external fun nativeGetTxtRecord(handle: Long, service: Int): Array<String>?
+
+    external fun nativeGetRaopServiceName(handle: Long): String?
+
+    fun txtRecord(handle: Long, service: Int): Map<String, String> {
+        val flat = nativeGetTxtRecord(handle, service) ?: return emptyMap()
+        val result = LinkedHashMap<String, String>()
+        for (i in 0 until flat.size / 2) {
+            result[flat[i * 2]] = flat[i * 2 + 1]
+        }
+        return result
+    }
+}

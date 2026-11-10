@@ -1,0 +1,72 @@
+package com.projectair.tv.core
+
+/**
+ * Events raised by the native AirPlay server.
+ *
+ * Every method is called from one of UxPlay's own threads, never the main
+ * thread. Implementations must return quickly and must not call back into
+ * [NativeBridge] from inside a callback.
+ *
+ * The method names and signatures are looked up by name from
+ * `raop_callbacks.c`; keep the two in sync.
+ */
+interface AirPlayEvents {
+    /** A TCP connection from a client was opened. One session uses several. */
+    fun onConnectionInit()
+
+    fun onConnectionDestroy()
+
+    /** The client was lost. [reason] 1 = network timeout, 2 = unsupported stream. */
+    fun onConnectionReset(reason: Int)
+
+    /** Heartbeat from the connected client, roughly every two seconds. */
+    fun onConnectionFeedback()
+
+    /** A client asks to start a session. Return false to refuse it. */
+    fun onClientRequest(deviceId: String, model: String, name: String): Boolean
+
+    /** The client must enter this PIN (only when PIN pairing is enabled). */
+    fun onDisplayPin(pin: String)
+
+    fun onMirrorRunning(running: Boolean)
+
+    /** The client announces its video codec. Return false if it cannot be decoded. */
+    fun onVideoCodec(h265: Boolean): Boolean
+
+    fun onVideoSize(sourceWidth: Float, sourceHeight: Float, width: Float, height: Float)
+
+    /** One or more decrypted NAL units in Annex-B format. */
+    fun onVideoData(data: ByteArray, ntpTimeNs: Long, h265: Boolean)
+
+    fun onVideoReset(type: Int)
+
+    fun onVideoPause()
+
+    fun onVideoResume()
+
+    fun onVideoFlush()
+
+    /** [ct] is the compression type: 2 = ALAC, 4 = AAC-LC, 8 = AAC-ELD. */
+    fun onAudioFormat(ct: Int, samplesPerFrame: Int, usingScreen: Boolean, isMedia: Boolean)
+
+    /** One decrypted, still compressed audio frame. */
+    fun onAudioData(data: ByteArray, ct: Int, ntpTimeNs: Long, sequence: Int)
+
+    fun onAudioFlush()
+
+    /** Volume set on the client in dB: 0 = full, -30 = minimum, -144 = mute. */
+    fun onAudioVolume(db: Float)
+
+    fun onAudioStop()
+
+    /** Track metadata in DMAP format (audio-only streaming). */
+    fun onMetadata(data: ByteArray)
+
+    /** Cover art image file contents (audio-only streaming). */
+    fun onCoverArt(data: ByteArray)
+
+    /** Track progress as RTP timestamps (44100 per second). */
+    fun onProgress(start: Long, current: Long, end: Long)
+
+    fun onRemoteControlId(dacpId: String, activeRemote: String)
+}

@@ -1,0 +1,568 @@
+/*
+ * ProjectAIR - forwards UxPlay's raop_callbacks_t to the Kotlin AirPlayEvents
+ * interface through JNI.
+ *
+ * Every callback fires on one of UxPlay's own pthreads, so the thread is
+ * attached to the JVM on first use and detached again by a pthread-key
+ * destructor when it exits.
+ *
+ * The overall design follows jqssun/android-airplay-server (GPL-3.0).
+ */
+
+#include <pthread.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+#include <android/log.h>
+
+#include "raop_callbacks.h"
+
+#define TAG "ProjectAIR"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+
+static JavaVM *g_vm = NULL;
+static pthread_key_t g_detach_key;
+static pthread_once_t g_detach_once = PTHREAD_ONCE_INIT;
+
+void
+raop_callbacks_set_vm(JavaVM *vm)
+{
+    g_vm = vm;
+}
+
+static void
+detach_current_thread(void *unused)
+{
+    (void) unused;
+    if (g_vm) {
+        (*g_vm)->DetachCurrentThread(g_vm);
+    }
+}
+
+static void
+create_detach_key(void)
+{
+    pthread_key_create(&g_detach_key, detach_current_thread);
+}
+
+/* Returns a JNIEnv for the calling thread, attaching it if necessary. */
+static JNIEnv *
+get_env(void)
+{
+    JNIEnv *env = NULL;
+    if (!g_vm) {
+        return NULL;
+    }
+    jint status = (*g_vm)->GetEnv(g_vm, (void **) &env, JNI_VERSION_1_6);
+    if (status == JNI_EDETACHED) {
+        if ((*g_vm)->AttachCurrentThread(g_vm, &env, NULL) != JNI_OK) {
+            return NULL;
+        }
+        /* a non-NULL value makes the destructor run when this thread exits */
+        pthread_once(&g_detach_once, create_detach_key);
+        pthread_setspecific(g_detach_key, (void *) 1);
+    } else if (status != JNI_OK) {
+        return NULL;
+    }
+    return env;
+}
+
+/* A Kotlin exception must not stay pending on a native thread. */
+static void
+clear_exception(JNIEnv *env)
+{
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    }
+}
+
+static jstring
+new_string(JNIEnv *env, const char *str)
+{
+    return (*env)->NewStringUTF(env, str ? str : "");
+}
+
+static jbyteArray
+new_bytes(JNIEnv *env, const void *data, int len)
+{
+    jbyteArray array = (*env)->NewByteArray(env, len);
+    if (array) {
+        (*env)->SetByteArrayRegion(env, array, 0, len, (const jbyte *) data);
+    }
+    return array;
+}
+
+static void
+call_void(callback_ctx_t *ctx, jmethodID method)
+{
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    (*env)->CallVoidMethod(env, ctx->events, method);
+    clear_exception(env);
+}
+
+static void
+call_bytes(callback_ctx_t *ctx, jmethodID method, const void *data, int len)
+{
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events || !data || len <= 0) return;
+    jbyteArray array = new_bytes(env, data, len);
+    if (!array) {
+        clear_exception(env);
+        return;
+    }
+    (*env)->CallVoidMethod(env, ctx->events, method, array);
+    clear_exception(env);
+    (*env)->DeleteLocalRef(env, array);
+}
+
+int
+raop_callbacks_init(callback_ctx_t *ctx, JNIEnv *env, jobject events)
+{
+    memset(ctx, 0, sizeof(*ctx));
+
+    jclass cls = (*env)->GetObjectClass(env, events);
+#define METHOD(field, name, sig)                                         \
+    ctx->field = (*env)->GetMethodID(env, cls, name, sig);               \
+    if (!ctx->field) {                                                   \
+        LOGE("AirPlayEvents is missing %s%s", name, sig);                \
+        (*env)->ExceptionClear(env);                                     \
+        (*env)->DeleteLocalRef(env, cls);                                \
+        return -1;                                                       \
+    }
+    METHOD(on_connection_init, "onConnectionInit", "()V")
+    METHOD(on_connection_destroy, "onConnectionDestroy", "()V")
+    METHOD(on_connection_reset, "onConnectionReset", "(I)V")
+    METHOD(on_connection_feedback, "onConnectionFeedback", "()V")
+    METHOD(on_client_request, "onClientRequest", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z")
+    METHOD(on_display_pin, "onDisplayPin", "(Ljava/lang/String;)V")
+    METHOD(on_mirror_running, "onMirrorRunning", "(Z)V")
+    METHOD(on_video_codec, "onVideoCodec", "(Z)Z")
+    METHOD(on_video_size, "onVideoSize", "(FFFF)V")
+    METHOD(on_video_data, "onVideoData", "([BJZ)V")
+    METHOD(on_video_reset, "onVideoReset", "(I)V")
+    METHOD(on_video_pause, "onVideoPause", "()V")
+    METHOD(on_video_resume, "onVideoResume", "()V")
+    METHOD(on_video_flush, "onVideoFlush", "()V")
+    METHOD(on_audio_format, "onAudioFormat", "(IIZZ)V")
+    METHOD(on_audio_data, "onAudioData", "([BIJI)V")
+    METHOD(on_audio_flush, "onAudioFlush", "()V")
+    METHOD(on_audio_volume, "onAudioVolume", "(F)V")
+    METHOD(on_audio_stop, "onAudioStop", "()V")
+    METHOD(on_metadata, "onMetadata", "([B)V")
+    METHOD(on_cover_art, "onCoverArt", "([B)V")
+    METHOD(on_progress, "onProgress", "(JJJ)V")
+    METHOD(on_remote_control_id, "onRemoteControlId", "(Ljava/lang/String;Ljava/lang/String;)V")
+#undef METHOD
+    (*env)->DeleteLocalRef(env, cls);
+
+    ctx->events = (*env)->NewGlobalRef(env, events);
+    ctx->initial_volume_db = 0.0;
+    return ctx->events ? 0 : -1;
+}
+
+void
+raop_callbacks_destroy(callback_ctx_t *ctx, JNIEnv *env)
+{
+    if (ctx->events) {
+        (*env)->DeleteGlobalRef(env, ctx->events);
+        ctx->events = NULL;
+    }
+}
+
+/* --- connection --- */
+
+static void
+cb_conn_init(void *cls)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    call_void(ctx, ctx->on_connection_init);
+}
+
+static void
+cb_conn_destroy(void *cls)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    call_void(ctx, ctx->on_connection_destroy);
+}
+
+static void
+cb_conn_reset(void *cls, int reason)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_connection_reset, (jint) reason);
+    clear_exception(env);
+}
+
+static void
+cb_conn_feedback(void *cls)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    call_void(ctx, ctx->on_connection_feedback);
+}
+
+static void
+cb_report_client_request(void *cls, char *deviceid, char *model, char *name, bool *admit)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) {
+        *admit = true;
+        return;
+    }
+    jstring jdevice = new_string(env, deviceid);
+    jstring jmodel = new_string(env, model);
+    jstring jname = new_string(env, name);
+    jboolean result = (*env)->CallBooleanMethod(env, ctx->events, ctx->on_client_request, jdevice, jmodel, jname);
+    if ((*env)->ExceptionCheck(env)) {
+        clear_exception(env);
+        result = JNI_TRUE;
+    }
+    (*env)->DeleteLocalRef(env, jdevice);
+    (*env)->DeleteLocalRef(env, jmodel);
+    (*env)->DeleteLocalRef(env, jname);
+    *admit = (result == JNI_TRUE);
+}
+
+static void
+cb_display_pin(void *cls, char *pin)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    jstring jpin = new_string(env, pin);
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_display_pin, jpin);
+    clear_exception(env);
+    (*env)->DeleteLocalRef(env, jpin);
+}
+
+/* Client registration (PIN pairing) is not persisted yet: accept returning clients. */
+static void
+cb_register_client(void *cls, const char *device_id, const char *pk_str, const char *name)
+{
+    (void) cls; (void) device_id; (void) pk_str; (void) name;
+}
+
+static bool
+cb_check_register(void *cls, const char *pk_str)
+{
+    (void) cls; (void) pk_str;
+    return true;
+}
+
+/* No password protection: len = 0 means "no password". */
+static const char *
+cb_passwd(void *cls, int *len)
+{
+    (void) cls;
+    *len = 0;
+    return NULL;
+}
+
+static void
+cb_export_dacp(void *cls, const char *active_remote, const char *dacp_id)
+{
+    (void) cls; (void) active_remote; (void) dacp_id;
+}
+
+/* --- mirroring video --- */
+
+static void
+cb_mirror_video_running(void *cls, bool is_running)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_mirror_running, (jboolean) is_running);
+    clear_exception(env);
+}
+
+static int
+cb_video_set_codec(void *cls, video_codec_t codec)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return -1;
+    jboolean ok = (*env)->CallBooleanMethod(env, ctx->events, ctx->on_video_codec,
+                                            (jboolean) (codec == VIDEO_CODEC_H265));
+    if ((*env)->ExceptionCheck(env)) {
+        clear_exception(env);
+        return -1;
+    }
+    return ok ? 0 : -1;
+}
+
+static void
+cb_video_report_size(void *cls, float *width_source, float *height_source, float *width, float *height)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_video_size,
+                           (jfloat) *width_source, (jfloat) *height_source,
+                           (jfloat) *width, (jfloat) *height);
+    clear_exception(env);
+}
+
+static void
+cb_video_process(void *cls, raop_ntp_t *ntp, video_decode_struct *data)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    (void) ntp;
+    if (!data || !data->data || data->data_len <= 0) return;
+    /* raop_rtp_mirror flags a packet it could not decrypt by making the
+       first byte of the NAL start code non-zero */
+    if (data->data[0]) {
+        LOGW("dropping undecryptable video packet (%d bytes)", data->data_len);
+        return;
+    }
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    jbyteArray array = new_bytes(env, data->data, data->data_len);
+    if (!array) {
+        clear_exception(env);
+        return;
+    }
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_video_data, array,
+                           (jlong) data->ntp_time_local, (jboolean) data->is_h265);
+    clear_exception(env);
+    (*env)->DeleteLocalRef(env, array);
+}
+
+static void
+cb_video_reset(void *cls, reset_type_t reset_type)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_video_reset, (jint) reset_type);
+    clear_exception(env);
+}
+
+static void
+cb_video_pause(void *cls)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    call_void(ctx, ctx->on_video_pause);
+}
+
+static void
+cb_video_resume(void *cls)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    call_void(ctx, ctx->on_video_resume);
+}
+
+static void
+cb_video_flush(void *cls)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    call_void(ctx, ctx->on_video_flush);
+}
+
+/* --- audio --- */
+
+static void
+cb_audio_get_format(void *cls, unsigned char *ct, unsigned short *spf, bool *using_screen,
+                    bool *is_media, uint64_t *audio_format)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    (void) audio_format;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_audio_format, (jint) *ct, (jint) *spf,
+                           (jboolean) *using_screen, (jboolean) *is_media);
+    clear_exception(env);
+}
+
+static void
+cb_audio_process(void *cls, raop_ntp_t *ntp, audio_decode_struct *data)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    (void) ntp;
+    if (!data || !data->data || data->data_len <= 0) return;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    jbyteArray array = new_bytes(env, data->data, data->data_len);
+    if (!array) {
+        clear_exception(env);
+        return;
+    }
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_audio_data, array, (jint) data->ct,
+                           (jlong) data->ntp_time_local, (jint) data->seqnum);
+    clear_exception(env);
+    (*env)->DeleteLocalRef(env, array);
+}
+
+static void
+cb_audio_flush(void *cls)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    call_void(ctx, ctx->on_audio_flush);
+}
+
+static double
+cb_audio_set_client_volume(void *cls)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    return ctx->initial_volume_db;
+}
+
+static void
+cb_audio_set_volume(void *cls, float volume)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_audio_volume, (jfloat) volume);
+    clear_exception(env);
+}
+
+static void
+cb_audio_set_metadata(void *cls, const void *buffer, int buflen)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    call_bytes(ctx, ctx->on_metadata, buffer, buflen);
+}
+
+static void
+cb_audio_set_coverart(void *cls, const void *buffer, int buflen)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    call_bytes(ctx, ctx->on_cover_art, buffer, buflen);
+}
+
+/* UxPlay calls this when the audio stream is torn down. */
+static void
+cb_audio_stop_coverart_rendering(void *cls)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    call_void(ctx, ctx->on_audio_stop);
+}
+
+static void
+cb_audio_remote_control_id(void *cls, const char *dacp_id, const char *active_remote_header)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    jstring jdacp = new_string(env, dacp_id);
+    jstring jremote = new_string(env, active_remote_header);
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_remote_control_id, jdacp, jremote);
+    clear_exception(env);
+    (*env)->DeleteLocalRef(env, jdacp);
+    (*env)->DeleteLocalRef(env, jremote);
+}
+
+static void
+cb_audio_set_progress(void *cls, uint32_t *start, uint32_t *curr, uint32_t *end)
+{
+    callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    if (!start || !curr || !end) return;
+    JNIEnv *env = get_env();
+    if (!env || !ctx->events) return;
+    (*env)->CallVoidMethod(env, ctx->events, ctx->on_progress,
+                           (jlong) *start, (jlong) *curr, (jlong) *end);
+    clear_exception(env);
+}
+
+/* --- AirPlay video (HLS) is not advertised, so these are never expected --- */
+
+static void
+cb_on_video_play(void *cls, const char *location, const float start_position)
+{
+    (void) cls; (void) start_position;
+    LOGW("ignoring AirPlay video request for %s", location ? location : "(null)");
+}
+
+static void
+cb_on_video_scrub(void *cls, const float position)
+{
+    (void) cls; (void) position;
+}
+
+static void
+cb_on_video_rate(void *cls, const float rate)
+{
+    (void) cls; (void) rate;
+}
+
+static void
+cb_on_video_stop(void *cls)
+{
+    (void) cls;
+}
+
+static void
+cb_on_video_acquire_playback_info(void *cls, playback_info_t *playback_info)
+{
+    (void) cls;
+    if (!playback_info) return;
+    playback_info->duration = -1.0;
+    playback_info->position = -1.0;
+    playback_info->rate = 0.0f;
+    playback_info->ready_to_play = false;
+    playback_info->playback_buffer_empty = true;
+    playback_info->playback_buffer_full = false;
+    playback_info->playback_likely_to_keep_up = false;
+    playback_info->num_loaded_time_ranges = 0;
+    playback_info->num_seekable_time_ranges = 0;
+}
+
+static float
+cb_on_video_playlist_remove(void *cls)
+{
+    (void) cls;
+    return 0.0f;
+}
+
+void
+raop_callbacks_fill(raop_callbacks_t *callbacks, callback_ctx_t *ctx)
+{
+    memset(callbacks, 0, sizeof(*callbacks));
+    callbacks->cls = ctx;
+
+    callbacks->conn_init = cb_conn_init;
+    callbacks->conn_destroy = cb_conn_destroy;
+    callbacks->conn_reset = cb_conn_reset;
+    callbacks->conn_feedback = cb_conn_feedback;
+    callbacks->report_client_request = cb_report_client_request;
+    callbacks->display_pin = cb_display_pin;
+    callbacks->register_client = cb_register_client;
+    callbacks->check_register = cb_check_register;
+    callbacks->passwd = cb_passwd;
+    callbacks->export_dacp = cb_export_dacp;
+
+    callbacks->mirror_video_running = cb_mirror_video_running;
+    callbacks->video_set_codec = cb_video_set_codec;
+    callbacks->video_report_size = cb_video_report_size;
+    callbacks->video_process = cb_video_process;
+    callbacks->video_reset = cb_video_reset;
+    callbacks->video_pause = cb_video_pause;
+    callbacks->video_resume = cb_video_resume;
+    callbacks->video_flush = cb_video_flush;
+
+    callbacks->audio_get_format = cb_audio_get_format;
+    callbacks->audio_process = cb_audio_process;
+    callbacks->audio_flush = cb_audio_flush;
+    callbacks->audio_set_client_volume = cb_audio_set_client_volume;
+    callbacks->audio_set_volume = cb_audio_set_volume;
+    callbacks->audio_set_metadata = cb_audio_set_metadata;
+    callbacks->audio_set_coverart = cb_audio_set_coverart;
+    callbacks->audio_stop_coverart_rendering = cb_audio_stop_coverart_rendering;
+    callbacks->audio_remote_control_id = cb_audio_remote_control_id;
+    callbacks->audio_set_progress = cb_audio_set_progress;
+
+    callbacks->on_video_play = cb_on_video_play;
+    callbacks->on_video_scrub = cb_on_video_scrub;
+    callbacks->on_video_rate = cb_on_video_rate;
+    callbacks->on_video_stop = cb_on_video_stop;
+    callbacks->on_video_acquire_playback_info = cb_on_video_acquire_playback_info;
+    callbacks->on_video_playlist_remove = cb_on_video_playlist_remove;
+}

@@ -1,0 +1,94 @@
+package com.projectair.tv.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.lifecycleScope
+import com.projectair.tv.R
+import com.projectair.tv.app
+import com.projectair.tv.data.SettingsStore
+import com.projectair.tv.ui.MainActivity
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps the AirPlay server alive while the app is not on screen.
+ *
+ * The server runs for as long as this service does: it starts under the
+ * configured device name, restarts when the name changes, and stops when the
+ * service is destroyed.
+ */
+class AirPlayService : LifecycleService() {
+
+    override fun onCreate() {
+        super.onCreate()
+        lifecycleScope.launch {
+            app.settings.deviceName
+                .map { SettingsStore.sanitizeDeviceName(it) }
+                .distinctUntilChanged()
+                .collect { name -> app.controller.start(name) }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        promoteToForeground()
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        app.controller.stop()
+        super.onDestroy()
+    }
+
+    private fun promoteToForeground() {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.notification_channel_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ),
+        )
+        val openApp = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.notification_title))
+            .setContentText(getString(R.string.notification_text))
+            .setContentIntent(openApp)
+            .setOngoing(true)
+            .build()
+        ServiceCompat.startForeground(
+            this,
+            NOTIFICATION_ID,
+            notification,
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+        )
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "airplay"
+        private const val NOTIFICATION_ID = 1
+
+        fun start(context: Context) {
+            ContextCompat.startForegroundService(context, Intent(context, AirPlayService::class.java))
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, AirPlayService::class.java))
+        }
+    }
+}

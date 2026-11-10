@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ProjectAIR</string>
+    <string name="notification_channel_name">AirPlay receiver</string>
+    <string name="notification_title">ProjectAIR is running</string>
+    <string name="notification_text">Ready to receive AirPlay from Apple devices</string>
+</resources>
