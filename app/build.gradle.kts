@@ -1,6 +1,34 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// The release key lives outside the repository. keystore.properties in the repository root
+// (ignored by git) says where it is and holds its password; environment variables can stand in
+// for a build server, but the file wins. Without a key the build still works, so anyone can
+// build from source: the release APK just stays unsigned.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+
+fun keystoreValue(name: String, variable: String): String? =
+    keystoreProperties.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: providers.environmentVariable(variable).orNull?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFile = keystoreValue("storeFile", "PROJECTAIR_KEYSTORE")?.let {
+    file(if (it.startsWith("~/")) System.getProperty("user.home") + it.substring(1) else it)
+}
+val releaseStorePassword = keystoreValue("storePassword", "PROJECTAIR_KEYSTORE_PASSWORD")
+
+// why the release APK is unsigned, or null when it is signed
+val releaseKeyMissing = when {
+    releaseStoreFile == null -> "no release key configured (keystore.properties or PROJECTAIR_KEYSTORE)"
+    !releaseStoreFile.isFile -> "the release key $releaseStoreFile does not exist"
+    releaseStorePassword == null -> "no password given for the release key $releaseStoreFile"
+    else -> null
 }
 
 android {
@@ -36,9 +64,30 @@ android {
         }
     }
 
+    if (releaseKeyMissing == null) {
+        signingConfigs {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = keystoreValue("keyAlias", "PROJECTAIR_KEY_ALIAS") ?: "projectair"
+                // keytool writes PKCS12 stores, where the key has the store's password
+                keyPassword = keystoreValue("keyPassword", "PROJECTAIR_KEY_PASSWORD") ?: releaseStorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // The native library looks Kotlin methods up by name (raop_callbacks.c);
+            // shrinking would need keep rules for little gain.
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+        }
+        debug {
+            // Signed like a release when the key is there, so a debug build installs over
+            // a released one on the development projector without uninstalling it first.
+            // Debug APKs are never published.
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 
@@ -58,8 +107,18 @@ android {
     }
 
     lint {
-        // sideloaded for one device: the Play Store target API rule does not apply
+        // sideloaded, never published on the Play Store: its target API rule does not apply
         disable += "ExpiredTargetSdkVersion"
+    }
+}
+
+// the APK is published under this name: ProjectAIR-<version>-release.apk
+base.archivesName = "ProjectAIR-${android.defaultConfig.versionName}"
+
+if (releaseKeyMissing != null) {
+    tasks.matching { it.name == "assembleRelease" }.configureEach {
+        val reason = releaseKeyMissing
+        doLast { logger.warn("ProjectAIR: the release APK is unsigned: $reason. See README, Building a release.") }
     }
 }
 
