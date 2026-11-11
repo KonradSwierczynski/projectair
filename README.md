@@ -1,4 +1,4 @@
-<img src="docs/images/banner.svg" alt="ProjectAIR" width="320">
+<img src="docs/images/header.svg" alt="ProjectAIR" width="640">
 
 # ProjectAIR
 

@@ -1,0 +1,15 @@
+<!-- README header: banner.svg cut to a strip around the glyph and the name. Same path data. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="80" viewBox="0 51.3 320 80">
+  <rect width="320" height="180" fill="#3DA9FC"/>
+  <g transform="translate(-7.71 27.9) scale(1.15)">
+    <path fill="#FFFFFF" d="M26,54a5.5,5.5 0 1,0 11,0a5.5,5.5 0 1,0 -11,0z"/>
+    <path fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round" d="M41.6,50.6L70.9,37.6L70.9,45.47L41.6,51.13z"/>
+    <path fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round" d="M41.6,53.73L70.9,50.07L70.9,57.93L41.6,54.27z"/>
+    <path fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round" d="M41.6,56.87L70.9,62.53L70.9,70.4L41.6,57.4z"/>
+    <path fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" d="M78,37V71"/>
+  </g>
+  <g transform="translate(99.44 75.75) scale(1.43)">
+    <path fill="none" stroke="#FFFFFF" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" d="M0,20V0H5.5A5.5,5.5 0 0 1 5.5,11H0M16,20V6M16,12.5C16,8.5 18.8,6 23,6M27.4,13A6.6,7 0 1,0 40.6,13A6.6,7 0 1,0 27.4,13zM48,6V22.6A3.6,3.6 0 0,1 44.4,26.2H43.2M53.3,13.2H66.3A6.65,7 0 1,0 64.4,18.1M82.7,7.9A6.65,7 0 1,0 82.7,18.1M90.1,0.5V16.4A3.6,3.6 0 0,0 93.7,20H95.3M87.7,6H94.7M101.4,20L108.8,0L116.2,20M104.4,13.6H113.2M122,0V20M127.8,20V0H133.4A5.5,5.5 0 0,1 133.4,11H127.8M133.2,11L139.2,20"/>
+    <path fill="#FFFFFF" d="M45.95,0.9a2.05,2.05 0 1,0 4.09,0a2.05,2.05 0 1,0 -4.09,0z"/>
+  </g>
+</svg>
