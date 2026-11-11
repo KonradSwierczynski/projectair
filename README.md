@@ -1,3 +1,5 @@
+<img src="docs/images/banner.svg" alt="ProjectAIR" width="640">
+
 # ProjectAIR
 
 An AirPlay receiver for Android TV / Google TV projectors, written for the XGIMI MoGo 2 Pro.
