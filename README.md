@@ -52,6 +52,30 @@ speakers.
 Tested on an XGIMI MoGo 2 Pro (model XK10T, Android 14, 32-bit userspace, hardware decoder
 `OMX.MS.AVC.Decoder`).
 
+## Install on an Android TV
+
+Download `ProjectAIR-<version>-release.apk` from the
+[releases page](https://github.com/KonradSwierczynski/projectair/releases) and install it in one
+of these ways. Android asks once whether the app doing the installing may install unknown apps;
+allow it (Settings → Apps → Security & restrictions on most TVs; the place differs between
+makers).
+
+- **Downloader app.** Install *Downloader* from the Play Store on the TV, enter the APK's address
+  and install it when the download finishes.
+- **USB stick.** Copy the APK onto a stick, plug it into the TV and open it with a file manager.
+- **From a computer** with `adb` (see *Installing on the projector* below for turning on USB
+  debugging):
+
+  ```bash
+  adb connect <tv-ip>:5555
+  adb install ProjectAIR-<version>-release.apk
+  ```
+
+Then open ProjectAIR once and allow *appearing on top* in its settings (see below). Updates
+install over the old version and keep its settings. A build that was signed with a different
+key (a debug build made on another computer, for example) must be uninstalled first; that
+clears its settings and paired devices.
+
 ## Opening automatically when mirroring starts
 
 Android only lets a background service open a screen for apps that may appear on top of
@@ -81,7 +105,39 @@ echo "sdk.dir=/path/to/android/sdk" > local.properties
 ./gradlew assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The APK is written to `app/build/outputs/apk/debug/ProjectAIR-<version>-debug.apk`.
+
+## Building a release
+
+Release APKs are signed with a key that is kept outside the repository. It was made once with
+
+```bash
+keytool -genkeypair -keystore ~/projectair-release.jks -alias projectair \
+    -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Keep a copy of it somewhere safe: an update signed with another key does not install over the
+released app.
+
+1. Copy `keystore.properties.example` to `keystore.properties` and fill in the password. Git
+   ignores that file. On a build server the environment variables named in the example can be
+   used instead.
+2. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
+3. Build and check the signature:
+
+   ```bash
+   ./gradlew assembleRelease
+   apksigner verify --print-certs app/build/outputs/apk/release/ProjectAIR-<version>-release.apk
+   ```
+
+   `apksigner` is in the SDK's `build-tools/<version>/`. The certificate it prints must be the
+   release key's. Without `keystore.properties` the build still succeeds, but writes
+   `ProjectAIR-<version>-release-unsigned.apk` and says why; that file cannot be installed.
+4. Tag the commit `v<version>` and attach the APK to a GitHub release:
+   `gh release create v<version> app/build/outputs/apk/release/ProjectAIR-<version>-release.apk`.
+
+When the key is configured, debug builds are signed with it as well, so a debug build installs
+over a released one on the development projector. Debug APKs are never published.
 
 ## Installing on the projector
 
@@ -92,7 +148,7 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ```bash
 adb connect <projector-ip>:5555
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/ProjectAIR-*-debug.apk
 adb logcat -s ProjectAIR
 ```
 
