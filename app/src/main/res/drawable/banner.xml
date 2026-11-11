@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android TV launcher banner (320x180): the launcher glyph and the name, drawn as strokes
-     rather than taken from a font. Same path data as docs/images/banner.svg. -->
+     rather than taken from a font. Same path data as docs/images/banner.svg. Lint's 200x200
+     limit for vector icons does not fit: Android TV asks for a 320x180 banner. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:width="320dp"
     android:height="180dp"
     android:viewportWidth="320"
-    android:viewportHeight="180">
+    android:viewportHeight="180"
+    tools:ignore="VectorRaster">
     <path
         android:fillColor="#FF3DA9FC"
         android:pathData="M0,0h320v180h-320z" />
