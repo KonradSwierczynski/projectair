@@ -14,7 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +123,43 @@ fun ApprovalDialog(request: ApprovalRequest, onAnswer: (ApprovalAnswer) -> Unit)
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.Warn,
         )
+    }
+}
+
+/**
+ * Asks for the permission to appear on top of other apps, without which the
+ * app cannot show mirroring, a PIN or a question unless it is already open.
+ * Android has no dialog of its own for this permission, so this one explains
+ * it and leads to the system screen. [onOpenSettings] returns false if that
+ * screen does not exist; the text then says where to look instead.
+ */
+@Composable
+fun OnTopPermissionDialog(onOpenSettings: () -> Boolean, onNotNow: () -> Unit) {
+    val openFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { openFocus.requestFocus() }
+    var screenMissing by rememberSaveable { mutableStateOf(false) }
+
+    PromptWindow(onBack = onNotNow) {
+        Text(
+            text = stringResource(R.string.overlay_prompt_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = Palette.Text,
+        )
+        Text(
+            text = stringResource(
+                if (screenMissing) R.string.overlay_prompt_no_screen else R.string.overlay_prompt_detail,
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Palette.TextMuted,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Button(onClick = { screenMissing = !onOpenSettings() }, modifier = Modifier.focusRequester(openFocus)) {
+                Text(stringResource(R.string.action_open_settings))
+            }
+            Button(onClick = onNotNow) {
+                Text(stringResource(R.string.action_not_now))
+            }
+        }
     }
 }
 

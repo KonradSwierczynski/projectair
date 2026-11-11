@@ -174,4 +174,10 @@
     <string name="action_next">Weiter</string>
     <string name="remote_searching">Wiedergabesteuerung des Geräts wird gesucht …</string>
     <string name="remote_unavailable">Dieses Gerät lässt sich nicht von hier steuern: Pause und Titelwechsel am Gerät</string>
+
+    <string name="overlay_prompt_title">ProjectAIR über anderen Apps erscheinen lassen</string>
+    <string name="overlay_prompt_detail">Dann erscheint der gespiegelte Bildschirm von selbst, sobald sich ein Gerät verbindet, und der AirPlay-Code ist zu sehen, ohne diese App zu öffnen. Suche auf dem nächsten Bildschirm ProjectAIR und schalte die Erlaubnis ein.</string>
+    <string name="overlay_prompt_no_screen">Dieser Fernseher konnte die Einstellung nicht öffnen. Sie steht unter Einstellungen → Apps → Spezieller App-Zugriff → Über anderen Apps einblenden.</string>
+    <string name="action_open_settings">Einstellungen öffnen</string>
+    <string name="action_not_now">Nicht jetzt</string>
 </resources>

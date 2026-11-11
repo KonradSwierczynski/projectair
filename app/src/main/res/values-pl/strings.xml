@@ -174,4 +174,10 @@
     <string name="action_next">Następny</string>
     <string name="remote_searching">Szukanie sterowania odtwarzaniem na urządzeniu…</string>
     <string name="remote_unavailable">Tego urządzenia nie można stąd sterować: wstrzymuj i przełączaj utwory na urządzeniu</string>
+
+    <string name="overlay_prompt_title">Pozwól ProjectAIR pojawiać się nad innymi aplikacjami</string>
+    <string name="overlay_prompt_detail">Wtedy klonowany ekran pokaże się sam, gdy urządzenie się połączy, a kod AirPlay będzie widoczny bez otwierania tej aplikacji. Na następnym ekranie znajdź ProjectAIR i włącz zgodę.</string>
+    <string name="overlay_prompt_no_screen">Ten telewizor nie mógł otworzyć tego ustawienia. Poszukaj go w: Ustawienia → Aplikacje → Specjalny dostęp aplikacji → Wyświetlanie nad innymi aplikacjami.</string>
+    <string name="action_open_settings">Otwórz ustawienia</string>
+    <string name="action_not_now">Nie teraz</string>
 </resources>

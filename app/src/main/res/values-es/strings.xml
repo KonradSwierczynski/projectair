@@ -174,4 +174,10 @@
     <string name="action_next">Siguiente</string>
     <string name="remote_searching">Buscando los controles de reproducción del dispositivo…</string>
     <string name="remote_unavailable">Este dispositivo no se puede controlar desde aquí: pausa y cambia de pista en el dispositivo</string>
+
+    <string name="overlay_prompt_title">Permitir que ProjectAIR se muestre sobre otras apps</string>
+    <string name="overlay_prompt_detail">Así la pantalla duplicada aparecerá sola cuando se conecte un dispositivo, y el código de AirPlay se verá sin abrir esta app. En la pantalla siguiente, busca ProjectAIR y activa el permiso.</string>
+    <string name="overlay_prompt_no_screen">Este televisor no ha podido abrir ese ajuste. Búscalo en Ajustes → Aplicaciones → Acceso especial de aplicaciones → Mostrar sobre otras aplicaciones.</string>
+    <string name="action_open_settings">Abrir ajustes</string>
+    <string name="action_not_now">Ahora no</string>
 </resources>

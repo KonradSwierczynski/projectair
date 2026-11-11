@@ -57,9 +57,13 @@ class SettingsStore(private val context: Context) {
         .map { LipSync.clamp(it[LIP_SYNC_MS] ?: LipSync.DEFAULT) }
         .distinctUntilChanged()
 
-    /** Whether new devices must enter a PIN shown on the projector. Changing it restarts the server. */
+    /**
+     * Whether new devices must enter a PIN shown on the projector, once. On
+     * unless the user turned it off: a receiver that anyone on the network can
+     * use without being seen should be a choice. Changing it restarts the server.
+     */
     val requirePin: Flow<Boolean> = context.dataStore.data
-        .map { it[REQUIRE_PIN] ?: false }
+        .map { it[REQUIRE_PIN] ?: true }
         .distinctUntilChanged()
 
     /** Whether a device that is not trusted waits for the user's answer on the projector. Applies immediately. */

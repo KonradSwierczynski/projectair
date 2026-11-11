@@ -174,4 +174,10 @@
     <string name="action_next">Suivant</string>
     <string name="remote_searching">Recherche des commandes de lecture de l\'appareil…</string>
     <string name="remote_unavailable">Cet appareil ne peut pas être commandé d\'ici : mettez en pause et changez de morceau sur l\'appareil</string>
+
+    <string name="overlay_prompt_title">Autoriser ProjectAIR à s’afficher par-dessus les autres apps</string>
+    <string name="overlay_prompt_detail">L’écran recopié s’affichera alors tout seul dès qu’un appareil se connecte, et le code AirPlay sera visible sans ouvrir cette app. Sur l’écran suivant, cherchez ProjectAIR et activez l’autorisation.</string>
+    <string name="overlay_prompt_no_screen">Ce téléviseur n’a pas pu ouvrir ce réglage. Cherchez-le dans Paramètres → Applications → Accès spécial des applications → Superposition aux autres applications.</string>
+    <string name="action_open_settings">Ouvrir les réglages</string>
+    <string name="action_not_now">Pas maintenant</string>
 </resources>

@@ -2,6 +2,7 @@ package com.projectair.tv.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -10,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -22,6 +24,7 @@ import com.projectair.tv.service.Phase
 import com.projectair.tv.service.PinPrompt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -184,6 +187,34 @@ class MainActivity : ComponentActivity() {
                 }
                 state.approval?.let { request ->
                     ApprovalDialog(request = request, onAnswer = { answer -> app.controller.answerApproval(request.id, answer) })
+                }
+
+                // Mirroring, a PIN and a question can only come to the front by
+                // themselves if the app may appear on top of others. Ask for
+                // that on the home screen while a setting needs it; "not now"
+                // holds until the app is opened afresh.
+                val needsOnTop by remember {
+                    combine(
+                        app.settings.autoOpen,
+                        app.settings.requirePin,
+                        app.settings.askBeforeConnecting,
+                    ) { autoOpen, requirePin, ask -> autoOpen || requirePin || ask }
+                }.collectAsStateWithLifecycle(initialValue = false)
+                var canAppearOnTop by remember { mutableStateOf(Settings.canDrawOverlays(this@MainActivity)) }
+                // re-checked whenever the app comes back, e.g. from the system settings
+                LifecycleResumeEffect(Unit) {
+                    canAppearOnTop = Settings.canDrawOverlays(this@MainActivity)
+                    onPauseOrDispose { }
+                }
+                var onTopPromptDeclined by rememberSaveable { mutableStateOf(false) }
+                if (needsOnTop && !canAppearOnTop && !onTopPromptDeclined &&
+                    screen == Screen.HOME && state.phase != Phase.MIRRORING &&
+                    state.pin == null && state.approval == null
+                ) {
+                    OnTopPermissionDialog(
+                        onOpenSettings = { openOverlaySettings(this@MainActivity) },
+                        onNotNow = { onTopPromptDeclined = true },
+                    )
                 }
             }
         }

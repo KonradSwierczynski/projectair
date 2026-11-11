@@ -15,15 +15,16 @@ library in an Android TV app.
 - AirPlay on/off switch: off means invisible on the network and nothing running
 - Status screen: state, announced name, network address, connected device, stream details
 - Starts with the projector and restarts itself after an app update
-- Can come to the front by itself when mirroring starts, and step back afterwards
+- Comes to the front by itself when mirroring starts, and steps back afterwards. It asks for
+  the permission this needs (appearing on top of other apps) when it is opened
 - Back during mirroring asks whether to disconnect the device
 - Picture settings: resolution (automatic / 1080p / 720p), 30 or 60 frames per second, fit or
   fill the screen
 - Lip-sync adjustment for speakers that play the sound late, also while watching
 - OK during mirroring shows the stream's details (frame rates, bitrate, dropped frames)
 - Diagnostics screen with device and decoder details and the recent log; saves a report file
-- Optional AirPlay code: a new device must enter a code shown on the projector once; devices
-  that paired are remembered
+- AirPlay code, on unless switched off: a new device must enter a code shown on the projector
+  once; devices that paired are remembered
 - Optional question before a device connects (allow once, always allow, block), and a list of
   known devices under Settings → Devices to forget, block or unblock them
 - Music streaming: audio-only AirPlay (Apple Music, Spotify, podcasts …) played smoothly, with
@@ -42,9 +43,9 @@ library in an Android TV app.
 | M2 – mirroring with sound | picture and sound confirmed from an iPhone; rotation, reconnects and lip-sync not yet checked |
 | M3 – settings UI | renaming, on/off, language choice and restart after an update verified on the projector |
 | v2 phase 1 – picture settings, lip-sync, stats overlay, diagnostics | picture settings, the lip-sync row and diagnostics verified on the projector; tested from an iPhone and reported working |
-| v2 phase 2 – AirPlay code, question before connecting, known devices | switches and screens verified on the projector; tested from an iPhone and reported working. The code used to vanish 5 s after the device closed its connection; fixed, and that it now stays was checked with a simulated pairing request, not yet again from an iPhone |
+| v2 phase 2 – AirPlay code, question before connecting, known devices | switches and screens verified on the projector; tested from an iPhone and reported working. The code used to vanish 5 s after the device closed its connection, which an iPhone does while its user types; fixed, and an iPhone has since paired with the code 14 s after it appeared |
 | v2 phase 3 – music streaming | playback with cover, track details and progress confirmed from an iPhone; the Now Playing layout was fixed afterwards and checked on the projector with sample data |
-| Release build and own artwork | signing checked with a throwaway key; icon, banner and notification icon checked on the projector as Android draws them. Not yet built with the real key, installed as a release, or seen on the launcher |
+| Release build and own artwork | signed with the release key and installed on the projector, where an iPhone paired with the code and mirrored; icon, banner and notification icon checked there as Android draws them. The question about appearing on top was checked with the permission pretended missing; the code being on by default was not checked on a fresh install |
 
 Also not yet verified on the projector: starting at boot (needs a projector restart), opening
 automatically when mirroring starts, and the stop-mirroring dialog.
@@ -74,16 +75,21 @@ makers).
   adb install ProjectAIR-<version>-release.apk
   ```
 
-Then open ProjectAIR once and allow *appearing on top* in its settings (see below). Updates
-install over the old version and keep its settings. A build that was signed with a different
+Then open ProjectAIR once. It asks to be allowed to appear on top of other apps and leads to
+the system setting for it (see below). Updates install over the old version and keep its
+settings. A build that was signed with a different
 key (a debug build made on another computer, for example) must be uninstalled first; that
 clears its settings and paired devices.
 
 ## Opening automatically when mirroring starts
 
 Android only lets a background service open a screen for apps that may appear on top of
-others. Allow it once under Settings → *Allow appearing on top* in the app. If a projector
-has no such system screen, grant it from a computer instead:
+others. Mirroring, the AirPlay code and the question before a device connects all depend on
+it, unless the app is already open. Android has no dialog for this permission, so while it is
+missing and one of those settings is on, the app explains it when it is opened and leads to
+the system screen; *Not now* holds until the app is opened afresh. The same screen is under
+Settings → *Allow appearing on top* in the app. If a projector has no such system screen,
+grant it from a computer instead:
 
 ```bash
 adb shell appops set com.projectair.tv SYSTEM_ALERT_WINDOW allow

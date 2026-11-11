@@ -174,4 +174,10 @@
     <string name="action_next">Volgende</string>
     <string name="remote_searching">Afspeelbediening van het apparaat zoeken…</string>
     <string name="remote_unavailable">Dit apparaat kan niet van hieruit worden bediend: pauzeer en sla over op het apparaat</string>
+
+    <string name="overlay_prompt_title">Laat ProjectAIR boven andere apps verschijnen</string>
+    <string name="overlay_prompt_detail">Dan verschijnt het gespiegelde scherm vanzelf zodra een apparaat verbinding maakt, en is de AirPlay-code te zien zonder deze app te openen. Zoek op het volgende scherm ProjectAIR en zet de toestemming aan.</string>
+    <string name="overlay_prompt_no_screen">Deze tv kon die instelling niet openen. Zoek ze onder Instellingen → Apps → Speciale app-toegang → Weergeven vóór andere apps.</string>
+    <string name="action_open_settings">Instellingen openen</string>
+    <string name="action_not_now">Niet nu</string>
 </resources>

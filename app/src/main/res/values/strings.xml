@@ -228,4 +228,12 @@
     <string name="action_next">Next</string>
     <string name="remote_searching">Looking for the device\'s playback controls…</string>
     <string name="remote_unavailable">This device cannot be controlled from here: pause and skip on the device</string>
+
+    <!-- Asking for the permission to appear on top of other apps -->
+    <string name="overlay_prompt_title">Let ProjectAIR appear on top of other apps</string>
+    <string name="overlay_prompt_detail">Then the mirrored screen shows by itself when a device connects, and the AirPlay code can be seen without opening this app first. On the next screen, find ProjectAIR and switch it on.</string>
+    <!-- shown instead of the explanation when the system has no screen for the permission -->
+    <string name="overlay_prompt_no_screen">This TV could not open that setting. Look for it under Settings → Apps → Special app access → Display over other apps.</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="action_not_now">Not now</string>
 </resources>

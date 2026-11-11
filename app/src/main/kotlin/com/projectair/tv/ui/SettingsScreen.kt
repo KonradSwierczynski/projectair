@@ -1,9 +1,5 @@
 package com.projectair.tv.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +62,7 @@ fun SettingsScreen(
     val enabled by settings.airPlayEnabled.collectAsStateWithLifecycle(initialValue = true)
     val startOnBoot by settings.startOnBoot.collectAsStateWithLifecycle(initialValue = true)
     val autoOpen by settings.autoOpen.collectAsStateWithLifecycle(initialValue = true)
-    val requirePin by settings.requirePin.collectAsStateWithLifecycle(initialValue = false)
+    val requirePin by settings.requirePin.collectAsStateWithLifecycle(initialValue = true)
     val askBeforeConnecting by settings.askBeforeConnecting.collectAsStateWithLifecycle(initialValue = false)
     val devices by knownDevices.devices.collectAsStateWithLifecycle()
     val resolution by settings.resolution.collectAsStateWithLifecycle(initialValue = VideoResolution.DEFAULT)
@@ -244,16 +240,4 @@ private fun SwitchRow(
         // the row itself is the control; the switch only shows the state
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
     )
-}
-
-private fun openOverlaySettings(context: Context) {
-    val intent = Intent(
-        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-        Uri.parse("package:${context.packageName}"),
-    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        // Some TV builds leave this screen out; the README has the adb command for those.
-    }
 }
