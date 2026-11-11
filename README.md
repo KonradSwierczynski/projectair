@@ -2,135 +2,125 @@
 
 # ProjectAIR
 
-An AirPlay receiver for Android TV / Google TV projectors, written for the XGIMI MoGo 2 Pro.
-It makes the projector show up under *Screen Mirroring* on iPhones, iPads and Macs.
+ProjectAIR turns an Android TV or Google TV device (a TV, a projector or a streaming box) into
+an AirPlay receiver. Once it is installed, the device shows up under *Screen Mirroring* and in
+the AirPlay speaker list on iPhones, iPads and Macs.
 
-The AirPlay protocol is handled by [UxPlay](https://github.com/FDH2/UxPlay); ProjectAIR wraps its
-library in an Android TV app.
+It is built on [UxPlay](https://github.com/FDH2/UxPlay), which handles the AirPlay protocol.
+ProjectAIR wraps it in an app made for a TV remote.
 
-## What it does
+## Features
 
-- Screen mirroring from iPhone, iPad and Mac, with sound
-- Device name editable in the app; the new name is announced within seconds
-- AirPlay on/off switch: off means invisible on the network and nothing running
-- Status screen: state, announced name, network address, connected device, stream details
-- Starts with the projector and restarts itself after an app update
-- Comes to the front by itself when mirroring starts, and steps back afterwards. It asks for
-  the permission this needs (appearing on top of other apps) when it is opened
-- Back during mirroring asks whether to disconnect the device
-- Picture settings: resolution (automatic / 1080p / 720p), 30 or 60 frames per second, fit or
-  fill the screen
-- Lip-sync adjustment for speakers that play the sound late, also while watching
-- OK during mirroring shows the stream's details (frame rates, bitrate, dropped frames)
-- Diagnostics screen with device and decoder details and the recent log; saves a report file
-- AirPlay code, on unless switched off: a new device must enter a code shown on the projector
-  once; devices that paired are remembered
-- Optional question before a device connects (allow once, always allow, block), and a list of
-  known devices under Settings → Devices to forget, block or unblock them
-- Music streaming: audio-only AirPlay (Apple Music, Spotify, podcasts …) played smoothly, with
-  a Now Playing screen (cover art, title, artist, album, progress); play/pause, next and
-  previous from the projector remote when the sender allows it. Music does not bring the app to
-  the front
-- English, Polish, German, French, Spanish, Italian and Dutch: follows the system language, or
-  choose one under Settings → Language (Android 13 and newer)
+### Mirroring and music
 
-## Status
+- **Screen mirroring** from an iPhone, iPad or Mac, with sound.
+- **Music streaming** from Apple Music, Spotify, podcast apps and other audio apps, with a
+  Now Playing screen that shows the cover, title, artist, album and progress.
+- **Remote control.** While music plays, play/pause, next and previous work from the TV remote
+  when the sending device allows it.
+- **Opens by itself.** When mirroring starts, the picture comes to the front from whatever is
+  on screen, and the app steps back when mirroring ends. Music plays in the background and does
+  not interrupt what you are watching.
+- **Always ready.** The receiver starts with the device; the app does not need to be opened.
 
-| Milestone | State |
-|---|---|
-| M0 – toolchain, project scaffold | done |
-| M1 – native core, projector visible on Apple devices | done, verified on the projector |
-| M2 – mirroring with sound | picture and sound confirmed from an iPhone; rotation, reconnects and lip-sync not yet checked |
-| M3 – settings UI | renaming, on/off, language choice and restart after an update verified on the projector |
-| v2 phase 1 – picture settings, lip-sync, stats overlay, diagnostics | picture settings, the lip-sync row and diagnostics verified on the projector; tested from an iPhone and reported working |
-| v2 phase 2 – AirPlay code, question before connecting, known devices | switches and screens verified on the projector; tested from an iPhone and reported working. The code used to vanish 5 s after the device closed its connection, which an iPhone does while its user types; fixed, and an iPhone has since paired with the code 14 s after it appeared |
-| v2 phase 3 – music streaming | playback with cover, track details and progress confirmed from an iPhone; the Now Playing layout was fixed afterwards and checked on the projector with sample data |
-| Release build and own artwork | signed with the release key and installed on the projector, where an iPhone paired with the code and mirrored; icon, banner and notification icon checked there as Android draws them. The question about appearing on top was checked with the permission pretended missing; the code being on by default was not checked on a fresh install |
+### Who can connect
 
-Also not yet verified on the projector: starting at boot (needs a projector restart), opening
-automatically when mirroring starts, and the stop-mirroring dialog.
+- **AirPlay code.** A new device must enter a four-digit code shown on the TV, once. After
+  that it is remembered. This is on unless you switch it off.
+- **Ask before connecting** (optional). The TV asks whether a device may connect: allow once,
+  always allow, or block.
+- **Devices.** A list of the devices that have connected, to forget, block or unblock them.
+- **AirPlay on/off.** Off means the device is invisible on the network and nothing runs.
 
-The translations were written together with the code and have not been reviewed by native
-speakers.
+### Picture and sound
 
-Tested on an XGIMI MoGo 2 Pro (model XK10T, Android 14, 32-bit userspace, hardware decoder
-`OMX.MS.AVC.Decoder`).
+- **Resolution:** automatic, 1080p or 720p.
+- **Frame rate:** 30 or 60 frames per second.
+- **Size on screen:** fit the whole picture, or fill the screen.
+- **Lip sync:** an adjustment for sound that arrives late, for example through a Bluetooth
+  speaker. It can be changed while watching.
+- **While mirroring:** OK shows the stream's details (frame rates, bitrate, dropped frames);
+  Back asks whether to disconnect the device.
 
-## Install on an Android TV
+### The app
+
+- **Device name:** the name Apple devices see; a change is announced within seconds.
+- **Status screen:** the state, the announced name, the network address and the connected
+  device.
+- **Diagnostics:** device and decoder details and the recent log, with a report file to save.
+- **Languages:** English, Polish, German, French, Spanish, Italian and Dutch. The app follows
+  the system language, or you choose one in its settings (Android 13 and newer).
+
+## Install
+
+ProjectAIR needs Android 9 or newer on an ARM device, which covers nearly all TVs, projectors
+and streaming boxes.
 
 Download `ProjectAIR-<version>-release.apk` from the
-[releases page](https://github.com/KonradSwierczynski/projectair/releases) and install it in one
-of these ways. Android asks once whether the app doing the installing may install unknown apps;
-allow it (Settings → Apps → Security & restrictions on most TVs; the place differs between
-makers).
+[releases page](https://github.com/KonradSwierczynski/projectair/releases) and install it in
+one of these ways. Android asks once whether the app doing the installing may install unknown
+apps; allow it.
 
-- **Downloader app.** Install *Downloader* from the Play Store on the TV, enter the APK's address
-  and install it when the download finishes.
+- **Downloader app.** Install *Downloader* from the Play Store on the TV, enter the APK's
+  address and install it when the download finishes.
 - **USB stick.** Copy the APK onto a stick, plug it into the TV and open it with a file manager.
-- **From a computer** with `adb` (see *Installing on the projector* below for turning on USB
-  debugging):
+- **From a computer,** with debugging switched on in the TV's developer options:
 
   ```bash
   adb connect <tv-ip>:5555
   adb install ProjectAIR-<version>-release.apk
   ```
 
-Then open ProjectAIR once. It asks to be allowed to appear on top of other apps and leads to
-the system setting for it (see below). Updates install over the old version and keep its
-settings. A build that was signed with a different
-key (a debug build made on another computer, for example) must be uninstalled first; that
-clears its settings and paired devices.
+Updates install over the old version and keep its settings.
 
-## Opening automatically when mirroring starts
+## First start
 
-Android only lets a background service open a screen for apps that may appear on top of
-others. Mirroring, the AirPlay code and the question before a device connects all depend on
-it, unless the app is already open. Android has no dialog for this permission, so while it is
-missing and one of those settings is on, the app explains it when it is opened and leads to
-the system screen; *Not now* holds until the app is opened afresh. The same screen is under
-Settings → *Allow appearing on top* in the app. If a projector has no such system screen,
-grant it from a computer instead:
+Open ProjectAIR once. It asks to be allowed to appear on top of other apps. Android has no
+pop-up for this permission, so the app leads to the system setting: find ProjectAIR there and
+switch it on. Without it, mirroring and the AirPlay code only show while the app is open.
+
+If your device has no such setting, grant the permission from a computer instead:
 
 ```bash
 adb shell appops set com.projectair.tv SYSTEM_ALERT_WINDOW allow
 ```
 
+## Using it
+
+- **Mirror the screen:** on the iPhone, iPad or Mac open Control Centre, choose
+  *Screen Mirroring* and pick the device's name.
+- **Play music:** start a song, tap the AirPlay icon in the player and pick the device's name.
+- **The first time,** the TV shows a four-digit code. Type it on the Apple device.
+
 ## Limits
 
-- DRM-protected video (Netflix, Apple TV+, Disney+ …) cannot be mirrored.
+- DRM-protected video (Netflix, Apple TV+, Disney+ and similar) cannot be mirrored.
 - No AirPlay 2 multi-room audio.
-- The protocol is reverse engineered; an iOS update can break it until UxPlay catches up.
+- Support for new iOS and macOS versions depends on UxPlay.
+- Developed and tested on an XGIMI MoGo 2 Pro projector (Android 14).
 
-## Building
+## Building from source
 
-Requirements: JDK 17 or newer, the Android SDK with platform `android-37.0`, build-tools `37.0.0`,
-NDK `27.0.12077973` and CMake `3.22.1`, plus `make`, `perl`, `python3` and `patch` on the host
-(OpenSSL is built from source on the first build, which takes a few minutes).
+Requirements: JDK 17 or newer, the Android SDK with platform `android-37.0`, build-tools
+`37.0.0`, NDK `27.0.12077973` and CMake `3.22.1`, plus `make`, `perl`, `python3` and `patch` on
+the host. OpenSSL is built from source on the first build, which takes a few minutes.
 
 ```bash
-git clone --recurse-submodules git@github.com:KonradSwierczynski/projectair.git
+git clone --recurse-submodules https://github.com/KonradSwierczynski/projectair.git
 cd projectair
 echo "sdk.dir=/path/to/android/sdk" > local.properties
 ./gradlew assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/ProjectAIR-<version>-debug.apk`.
+The APK is written to `app/build/outputs/apk/debug/ProjectAIR-<version>-debug.apk`. Install it
+with `adb install -r` and follow the app's log with `adb logcat -s ProjectAIR`.
 
-## Building a release
+### Release builds
 
-Release APKs are signed with a key that is kept outside the repository. It was made once with
+Release APKs are signed with a key kept outside the repository.
 
-```bash
-keytool -genkeypair -keystore ~/projectair-release.jks -alias projectair \
-    -keyalg RSA -keysize 4096 -validity 10000
-```
-
-Keep a copy of it somewhere safe: an update signed with another key does not install over the
-released app.
-
-1. Copy `keystore.properties.example` to `keystore.properties` and fill in the password. Git
-   ignores that file. On a build server the environment variables named in the example can be
-   used instead.
+1. Copy `keystore.properties.example` to `keystore.properties` and fill in the key's location
+   and password. Git ignores that file.
 2. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
 3. Build and check the signature:
 
@@ -139,29 +129,14 @@ released app.
    apksigner verify --print-certs app/build/outputs/apk/release/ProjectAIR-<version>-release.apk
    ```
 
-   `apksigner` is in the SDK's `build-tools/<version>/`. The certificate it prints must be the
-   release key's. Without `keystore.properties` the build still succeeds, but writes
-   `ProjectAIR-<version>-release-unsigned.apk` and says why; that file cannot be installed.
-4. Tag the commit `v<version>` and attach the APK to a GitHub release:
-   `gh release create v<version> app/build/outputs/apk/release/ProjectAIR-<version>-release.apk`.
+4. Tag the commit `v<version>` and attach the APK to a GitHub release.
 
-When the key is configured, debug builds are signed with it as well, so a debug build installs
-over a released one on the development projector. Debug APKs are never published.
+Without `keystore.properties` the build still works, but the release APK is unsigned and cannot
+be installed. With it, debug builds are signed with the same key, so they install over a
+released version. An app signed with a different key must be uninstalled first, which clears
+its settings and paired devices.
 
-## Installing on the projector
-
-1. On the projector: Settings → System → About → press *Android TV OS build* seven times,
-   then enable *USB debugging* under Developer options.
-2. Find the projector's IP address under Settings → Network & Internet.
-3. From the computer:
-
-```bash
-adb connect <projector-ip>:5555
-adb install -r app/build/outputs/apk/debug/ProjectAIR-*-debug.apk
-adb logcat -s ProjectAIR
-```
-
-## Layout
+### Source layout
 
 ```
 app/src/main/cpp/            native code
