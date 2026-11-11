@@ -46,13 +46,13 @@ object DeviceRules {
 
     /**
      * Whether [device] (null if it was never seen) is let in. A block always
-     * holds; entering the PIN that was just shown is as good as being
-     * allowed (the device becomes trusted a moment later); otherwise only an
-     * untrusted device is asked about, and only if the user wants to be asked.
+     * holds; otherwise only an untrusted device is asked about, and only if
+     * the user wants to be asked. Entering the PIN is as good as being
+     * allowed: UxPlay reports the pairing first ([paired] makes the device
+     * trusted), then asks.
      */
-    fun admission(device: KnownDevice?, askBeforeConnecting: Boolean, justPaired: Boolean): Admission = when {
+    fun admission(device: KnownDevice?, askBeforeConnecting: Boolean): Admission = when {
         device?.trust == Trust.BLOCKED -> Admission.REFUSE
-        justPaired -> Admission.ADMIT
         !askBeforeConnecting -> Admission.ADMIT
         device?.trust == Trust.TRUSTED -> Admission.ADMIT
         else -> Admission.ASK

@@ -26,7 +26,8 @@ ProjectAIR wraps it in an app made for a TV remote.
 ### Who can connect
 
 - **AirPlay code.** A new device must enter a four-digit code shown on the TV, once. After
-  that it is remembered. This is on unless you switch it off.
+  that it is remembered. This is on unless you switch it off. After three wrong codes in a
+  row, the next code appears only after a pause, from 30 seconds up to 15 minutes.
 - **Ask before connecting** (optional). The TV asks whether a device may connect: allow once,
   always allow, or block.
 - **Devices.** A list of the devices that have connected, to forget, block or unblock them.

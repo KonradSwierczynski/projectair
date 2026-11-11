@@ -108,8 +108,8 @@ class KnownDevicesTest {
 
     // ---- who is let in ----
 
-    private fun admission(trust: Trust?, ask: Boolean, justPaired: Boolean = false) =
-        DeviceRules.admission(trust?.let { phone.copy(trust = it) }, ask, justPaired)
+    private fun admission(trust: Trust?, ask: Boolean) =
+        DeviceRules.admission(trust?.let { phone.copy(trust = it) }, ask)
 
     @Test
     fun `without asking everyone but a blocked device is let in`() {
@@ -129,7 +129,11 @@ class KnownDevicesTest {
 
     @Test
     fun `entering the PIN replaces the question, but not a block`() {
-        assertEquals(Admission.ADMIT, admission(null, ask = true, justPaired = true))
-        assertEquals(Admission.REFUSE, admission(Trust.BLOCKED, ask = true, justPaired = true))
+        // UxPlay reports the pairing (paired) before it asks whether the device may connect
+        val newDevice = DeviceRules.paired(emptyList(), "AA:BB", "key", "Anna's iPhone", 100).single()
+        assertEquals(Admission.ADMIT, DeviceRules.admission(newDevice, askBeforeConnecting = true))
+        val blocked = phone.copy(trust = Trust.BLOCKED)
+        val blockedPaired = DeviceRules.paired(listOf(blocked), "AA:BB", "key", "Anna's iPhone", 100).single()
+        assertEquals(Admission.REFUSE, DeviceRules.admission(blockedPaired, askBeforeConnecting = true))
     }
 }

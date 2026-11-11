@@ -378,12 +378,11 @@ class ServerController(
 
     override fun onClientRequest(deviceId: String, model: String, name: String): Boolean {
         EventLog.i("session request from \"$name\" ($model, $deviceId)")
-        // A request while the PIN is showing comes from the device that has
-        // just entered it: UxPlay lets no unpaired device this far.
-        val justPaired = _state.value.pin != null
+        // In PIN mode UxPlay lets no device this far that has not paired; one
+        // that has just entered the PIN was reported (onRegisterClient) first.
         knownDevices.seen(deviceId, name, model)
         _state.update { it.copy(pin = null) }
-        val admitted = when (DeviceRules.admission(knownDevices.find(deviceId), askBeforeConnecting, justPaired)) {
+        val admitted = when (DeviceRules.admission(knownDevices.find(deviceId), askBeforeConnecting)) {
             Admission.ADMIT -> true
             Admission.REFUSE -> {
                 EventLog.i("refusing \"$name\": it is blocked")
