@@ -39,9 +39,9 @@ library in an Android TV app.
 | M1 – native core, projector visible on Apple devices | done, verified on the projector |
 | M2 – mirroring with sound | picture and sound confirmed from an iPhone; rotation, reconnects and lip-sync not yet checked |
 | M3 – settings UI | renaming, on/off, language choice and restart after an update verified on the projector |
-| v2 phase 1 – picture settings, lip-sync, stats overlay, diagnostics | picture settings, the lip-sync row and diagnostics verified on the projector; the overlay, fill and 60 fps need a mirroring session |
-| v2 phase 2 – AirPlay code, question before connecting, known devices | switches and screens verified on the projector; the code handshake and the question need an Apple device |
-| v2 phase 3 – music streaming | starts and runs on the projector; playback, track details and remote control need an Apple device |
+| v2 phase 1 – picture settings, lip-sync, stats overlay, diagnostics | picture settings, the lip-sync row and diagnostics verified on the projector; tested from an iPhone and reported working |
+| v2 phase 2 – AirPlay code, question before connecting, known devices | switches and screens verified on the projector; tested from an iPhone and reported working. The code used to vanish 5 s after the device closed its connection; fixed, and that it now stays was checked with a simulated pairing request, not yet again from an iPhone |
+| v2 phase 3 – music streaming | playback with cover, track details and progress confirmed from an iPhone; the Now Playing layout was fixed afterwards and checked on the projector with sample data |
 
 Also not yet verified on the projector: starting at boot (needs a projector restart), opening
 automatically when mirroring starts, and the stop-mirroring dialog.

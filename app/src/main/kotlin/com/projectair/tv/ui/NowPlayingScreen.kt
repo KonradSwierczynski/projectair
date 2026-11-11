@@ -2,6 +2,7 @@ package com.projectair.tv.ui
 
 import android.graphics.BitmapFactory
 import android.os.SystemClock
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,8 +93,10 @@ fun NowPlayingScreen(
                 if (event.nativeKeyEvent.repeatCount == 0) onCommand(command)
                 true
             }
-            .padding(horizontal = 96.dp, vertical = 72.dp),
-        horizontalArrangement = Arrangement.spacedBy(64.dp),
+            // A TV screen is 960 x 540 dp whatever its resolution; the sizes
+            // below are chosen for that.
+            .padding(horizontal = 64.dp, vertical = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Cover(track.coverArt, Modifier.size(COVER_SIZE))
@@ -103,86 +107,101 @@ fun NowPlayingScreen(
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(
-                text = state.client?.name?.let { stringResource(R.string.now_playing_from, it) }
-                    ?: stringResource(R.string.status_music),
-                style = MaterialTheme.typography.titleMedium,
-                color = Palette.Brand,
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = track.title ?: stringResource(R.string.now_playing_no_title),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            track.artist?.let {
-                Spacer(Modifier.height(8.dp))
+            // If the column is ever too tall, the texts give way: the bar and
+            // the buttons under them are measured first and keep their size.
+            Column(modifier = Modifier.weight(1f, fill = false)) {
                 Text(
-                    text = it,
-                    style = MaterialTheme.typography.headlineSmall,
+                    text = state.client?.name?.let { stringResource(R.string.now_playing_from, it) }
+                        ?: stringResource(R.string.status_music),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Palette.Brand,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            track.album?.let {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    text = it,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Palette.TextMuted,
-                    maxLines = 1,
+                    text = track.title ?: stringResource(R.string.now_playing_no_title),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                track.artist?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                track.album?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Palette.TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(24.dp))
             ProgressRow(track)
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Button(onClick = { onCommand(RemoteCommand.PREVIOUS) }, enabled = controllable) {
-                    Text(stringResource(R.string.action_previous))
+                    ButtonLabel(R.string.action_previous)
                 }
                 Button(
                     onClick = { onCommand(RemoteCommand.PLAY_PAUSE) },
                     enabled = controllable,
                     modifier = Modifier.focusRequester(playFocus),
                 ) {
-                    Text(stringResource(if (track.playing) R.string.action_pause else R.string.action_play))
+                    ButtonLabel(if (track.playing) R.string.action_pause else R.string.action_play)
                 }
                 Button(onClick = { onCommand(RemoteCommand.NEXT) }, enabled = controllable) {
-                    Text(stringResource(R.string.action_next))
+                    ButtonLabel(R.string.action_next)
                 }
             }
             if (!controllable) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     text = stringResource(
                         if (track.remote == RemoteControl.SEARCHING) R.string.remote_searching else R.string.remote_unavailable,
                     ),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Button(onClick = onOpenSettings, modifier = Modifier.focusRequester(settingsFocus)) {
-                    Text(stringResource(R.string.action_settings))
+                    ButtonLabel(R.string.action_settings)
                 }
                 Button(onClick = onDisconnect) {
-                    Text(stringResource(R.string.action_disconnect))
+                    ButtonLabel(R.string.action_disconnect)
                 }
             }
         }
     }
 }
 
+/** A button's text, kept on one line: a label that wraps turns the button into a tower. */
+@Composable
+private fun ButtonLabel(@StringRes text: Int) {
+    Text(text = stringResource(text), maxLines = 1, softWrap = false)
+}
+
 /** The cover art, or a plain tile with a note when the sender sent none. */
 @Composable
 private fun Cover(art: CoverArt?, modifier: Modifier = Modifier) {
+    val tilePixels = with(LocalDensity.current) { COVER_SIZE.roundToPx() }
     // decoding a large JPEG takes a while; not on the main thread
-    val image by produceState<ImageBitmap?>(initialValue = null, art) {
-        value = art?.let { withContext(Dispatchers.Default) { decodeCover(it.bytes) } }
+    val image by produceState<ImageBitmap?>(initialValue = null, art, tilePixels) {
+        value = art?.let { withContext(Dispatchers.Default) { decodeCover(it.bytes, tilePixels) } }
     }
     Box(
         modifier = modifier
@@ -273,20 +292,17 @@ internal fun formatDuration(ms: Long): String {
     }
 }
 
-/** Decodes the cover no larger than needed for the tile; null if it is not an image. */
-private fun decodeCover(bytes: ByteArray): ImageBitmap? {
+/** Decodes the cover no larger than needed for a tile of [tilePixels]; null if it is not an image. */
+private fun decodeCover(bytes: ByteArray, tilePixels: Int): ImageBitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     var sample = 1
-    while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= COVER_PIXELS) sample *= 2
+    while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= tilePixels) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
 }
 
-private val COVER_SIZE = 440.dp
-
-/** The tile's size in pixels on a 1080p panel, roughly; decoding more is wasted memory. */
-private const val COVER_PIXELS = 660
+private val COVER_SIZE = 320.dp
 
 private const val TICK_MS = 500L

@@ -353,12 +353,10 @@ class ServerController(
         if (openConnections.decrementAndGet() <= 0) {
             openConnections.set(0)
             endSession()
-            // The sender may reconnect between showing the PIN dialog and
-            // sending the PIN, so give it a moment before hiding the PIN.
-            val pin = _state.value.pin ?: return
-            timers.schedule({
-                if (openConnections.get() == 0L) clearPin(pin)
-            }, PIN_GRACE_MS, TimeUnit.MILLISECONDS)
+            // A PIN on screen stays. The sender may hold no connection while
+            // its user types the code, so a closed connection does not mean
+            // that it gave up: the PIN goes when the device has paired, when
+            // the user hides it, or after PIN_TIMEOUT_MS.
         }
     }
 
@@ -517,7 +515,10 @@ class ServerController(
         EventLog.i("showing the PIN for a device that pairs")
         val prompt = PinPrompt(pin, System.currentTimeMillis())
         _state.update { it.copy(pin = prompt) }
-        timers.schedule({ clearPin(prompt) }, PIN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        timers.schedule({
+            if (_state.value.pin === prompt) EventLog.i("nobody entered the PIN in time, hiding it")
+            clearPin(prompt)
+        }, PIN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     }
 
     /** Hides [prompt] if it is still the one showing. */
@@ -889,9 +890,6 @@ class ServerController(
          * nobody else meanwhile, and the sender gives up at some point too.
          */
         const val APPROVAL_TIMEOUT_MS = 20_000L
-
-        /** How long a PIN stays after the sender closed its last connection. */
-        const val PIN_GRACE_MS = 5_000L
 
         /** How close cover art must come to a new album's metadata to count as its picture. */
         const val COVER_ART_GRACE_MS = 3_000L

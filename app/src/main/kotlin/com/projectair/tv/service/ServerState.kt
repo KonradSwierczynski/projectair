@@ -89,7 +89,7 @@ data class ServerState(
     val stream: StreamInfo = StreamInfo(),
     val error: String? = null,
     val startedAtMs: Long = 0,
-    /** Shown on top of every screen until the device has paired, given up, or the PIN timed out. */
+    /** Shown on top of every screen until the device has paired, the user hides it, or the PIN timed out. */
     val pin: PinPrompt? = null,
     /** Shown on top of every screen while a device waits to be let in. */
     val approval: ApprovalRequest? = null,
