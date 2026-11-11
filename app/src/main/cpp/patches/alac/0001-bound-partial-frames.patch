@@ -1,0 +1,44 @@
+Keep a frame within the decoder's buffers.
+
+ALACDecoder::Decode() sizes its mix and predictor buffers, and the caller its
+output buffer, for mConfig.frameLength samples. A "partial frame" element
+carries its own 32-bit sample count, which was used as it came: a count
+above frameLength wrote past all of them. Refuse such a frame.
+
+A mono element (SCE/LFE) also wrote channel channelIndex without checking it
+against numChannels; only the "decoded all channels" check at the end of the
+loop, which DEBUG builds leave out, kept it in range. Check it where the CPE
+case already checks.
+
+--- a/codec/ALACDecoder.cpp
++++ b/codec/ALACDecoder.cpp
+@@ -224,6 +224,11 @@
+ 			case ID_SCE:
+ 			case ID_LFE:
+ 			{
++				// a mono element writes channel channelIndex: there must be one left (the check at the
++				// end of the loop only exists in non-DEBUG builds)
++				if ( channelIndex >= numChannels )
++					goto NoMoreChannels;
++
+ 				// mono/LFE channel
+ 				elementInstanceTag = BitBufferReadSmall( bits, 4 );
+ 				mActiveElements |= (1u << elementInstanceTag);
+@@ -251,6 +256,8 @@
+ 				{
+ 					numSamples  = BitBufferRead( bits, 16 ) << 16;
+ 					numSamples |= BitBufferRead( bits, 16 );
++					// the buffers hold mConfig.frameLength samples; a partial frame cannot be longer
++					RequireAction( numSamples <= mConfig.frameLength, status = kALAC_ParamError; goto Exit; );
+ 				}
+ 
+ 				if ( escapeFlag == 0 )
+@@ -402,6 +409,8 @@
+ 				{
+ 					numSamples  = BitBufferRead( bits, 16 ) << 16;
+ 					numSamples |= BitBufferRead( bits, 16 );
++					// the buffers hold mConfig.frameLength samples; a partial frame cannot be longer
++					RequireAction( numSamples <= mConfig.frameLength, status = kALAC_ParamError; goto Exit; );
+ 				}
+ 
+ 				if ( escapeFlag == 0 )

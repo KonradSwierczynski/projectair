@@ -12,54 +12,65 @@ set(CMAKE_CXX_STANDARD 17)
 
 set(THIRD_PARTY ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 
-# ---------- UxPlay sources, patched ----------
-# The submodule stays untouched: its lib/ is copied into the build directory
-# and the patches in patches/ are applied there, in file name order. CMake
-# re-runs this step whenever a patch, the patch directory or a file of the
-# submodule's lib/ changes (a submodule update included); files that come out
-# the same keep their time stamps, so only what really changed is recompiled.
-set(UXPLAY_PRISTINE ${THIRD_PARTY}/UxPlay/lib)
-set(UXPLAY_PATCH_DIR ${CMAKE_CURRENT_SOURCE_DIR}/patches)
-set(UXPLAY_STAGING ${CMAKE_CURRENT_BINARY_DIR}/uxplay-staging)
-set(UXPLAY_PATCHED ${CMAKE_CURRENT_BINARY_DIR}/uxplay-patched)
-set(UXPLAY_LIB ${UXPLAY_PATCHED}/lib)
-
+# ---------- patched copies of third-party sources ----------
+# The submodules stay untouched: a directory of one is copied into the build
+# directory and the patches in patches/<name>/ are applied there, in file name
+# order (they name files as a/<dir>/..., <dir> being the copied directory's
+# name). CMake re-runs this step whenever a patch, the patch directory or a
+# file of the copied directory changes (a submodule update included); files
+# that come out the same keep their time stamps, so only what really changed is
+# recompiled. Sets <out_var> to the patched copy.
 find_program(PATCH_EXECUTABLE patch REQUIRED)
-file(GLOB UXPLAY_PATCHES ${UXPLAY_PATCH_DIR}/*.patch)
-list(SORT UXPLAY_PATCHES)
-file(GLOB_RECURSE UXPLAY_PRISTINE_FILES LIST_DIRECTORIES false RELATIVE ${UXPLAY_PRISTINE} ${UXPLAY_PRISTINE}/*)
-set(UXPLAY_WATCHED ${UXPLAY_PATCH_DIR} ${UXPLAY_PRISTINE} ${UXPLAY_PATCHES})
-foreach(rel ${UXPLAY_PRISTINE_FILES})
-    list(APPEND UXPLAY_WATCHED ${UXPLAY_PRISTINE}/${rel})
-endforeach()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${UXPLAY_WATCHED})
+function(projectair_patched_copy name pristine out_var)
+    set(patch_dir ${CMAKE_CURRENT_SOURCE_DIR}/patches/${name})
+    set(staging ${CMAKE_CURRENT_BINARY_DIR}/${name}-staging)
+    set(patched ${CMAKE_CURRENT_BINARY_DIR}/${name}-patched)
+    get_filename_component(leaf ${pristine} NAME)
 
-file(REMOVE_RECURSE ${UXPLAY_STAGING})
-file(MAKE_DIRECTORY ${UXPLAY_STAGING})
-file(COPY ${UXPLAY_PRISTINE} DESTINATION ${UXPLAY_STAGING})
-foreach(patch_file ${UXPLAY_PATCHES})
-    execute_process(
-        COMMAND ${PATCH_EXECUTABLE} -p1 --forward --batch -i ${patch_file}
-        WORKING_DIRECTORY ${UXPLAY_STAGING}
-        RESULT_VARIABLE patch_result
-        OUTPUT_VARIABLE patch_output
-        ERROR_VARIABLE patch_output
-    )
-    if(NOT patch_result EQUAL 0)
-        message(FATAL_ERROR "UxPlay patch ${patch_file} does not apply:\n${patch_output}")
+    file(GLOB patches ${patch_dir}/*.patch)
+    list(SORT patches)
+    file(GLOB_RECURSE pristine_files LIST_DIRECTORIES false RELATIVE ${pristine} ${pristine}/*)
+    set(watched ${pristine} ${patches})
+    if(EXISTS ${patch_dir})
+        # a missing dependency would make every build configure again
+        list(APPEND watched ${patch_dir})
     endif()
-    message(STATUS "applied UxPlay patch ${patch_file}")
-endforeach()
-file(GLOB_RECURSE UXPLAY_STAGED_FILES LIST_DIRECTORIES false RELATIVE ${UXPLAY_STAGING} ${UXPLAY_STAGING}/*)
-foreach(rel ${UXPLAY_STAGED_FILES})
-    # leftovers of patch runs are not sources
-    if(rel MATCHES "\\.(orig|rej)$")
-        continue()
-    endif()
-    get_filename_component(rel_dir ${rel} DIRECTORY)
-    file(MAKE_DIRECTORY ${UXPLAY_PATCHED}/${rel_dir})
-    file(COPY_FILE ${UXPLAY_STAGING}/${rel} ${UXPLAY_PATCHED}/${rel} ONLY_IF_DIFFERENT)
-endforeach()
+    foreach(rel ${pristine_files})
+        list(APPEND watched ${pristine}/${rel})
+    endforeach()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${watched})
+
+    file(REMOVE_RECURSE ${staging})
+    file(MAKE_DIRECTORY ${staging})
+    file(COPY ${pristine} DESTINATION ${staging})
+    foreach(patch_file ${patches})
+        execute_process(
+            COMMAND ${PATCH_EXECUTABLE} -p1 --forward --batch -i ${patch_file}
+            WORKING_DIRECTORY ${staging}
+            RESULT_VARIABLE patch_result
+            OUTPUT_VARIABLE patch_output
+            ERROR_VARIABLE patch_output
+        )
+        if(NOT patch_result EQUAL 0)
+            message(FATAL_ERROR "${name} patch ${patch_file} does not apply:\n${patch_output}")
+        endif()
+        message(STATUS "applied ${name} patch ${patch_file}")
+    endforeach()
+    file(GLOB_RECURSE staged_files LIST_DIRECTORIES false RELATIVE ${staging} ${staging}/*)
+    foreach(rel ${staged_files})
+        # leftovers of patch runs are not sources
+        if(rel MATCHES "\\.(orig|rej)$")
+            continue()
+        endif()
+        get_filename_component(rel_dir ${rel} DIRECTORY)
+        file(MAKE_DIRECTORY ${patched}/${rel_dir})
+        file(COPY_FILE ${staging}/${rel} ${patched}/${rel} ONLY_IF_DIFFERENT)
+    endforeach()
+    set(${out_var} ${patched}/${leaf} PARENT_SCOPE)
+endfunction()
+
+# ---------- UxPlay sources, patched ----------
+projectair_patched_copy(uxplay ${THIRD_PARTY}/UxPlay/lib UXPLAY_LIB)
 
 # ---------- OpenSSL (libcrypto, built from source, linked statically) ----------
 # openssl-cmake runs a Python helper script. CMake 3.22's FindPython gives up on
@@ -173,9 +184,9 @@ target_compile_definitions(airplay PUBLIC
 target_compile_options(airplay PRIVATE -w)
 target_link_libraries(airplay PUBLIC llhttp playfair plist crypto)
 
-# ---------- Apple ALAC decoder (music streaming) ----------
+# ---------- Apple ALAC decoder (music streaming), patched ----------
 # Only the decoder half of the codec directory; the encoder is not needed.
-set(ALAC_SRC ${THIRD_PARTY}/alac/codec)
+projectair_patched_copy(alac ${THIRD_PARTY}/alac/codec ALAC_SRC)
 add_library(alac STATIC
     ${ALAC_SRC}/ALACBitUtilities.c
     ${ALAC_SRC}/ALACDecoder.cpp

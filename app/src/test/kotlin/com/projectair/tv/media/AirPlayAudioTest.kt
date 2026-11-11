@@ -27,6 +27,7 @@ class AirPlayAudioTest {
     @Test
     fun `a missing or absurd frame length falls back to 352`() {
         assertArrayEquals(AirPlayAudio.alacCookie(352), AirPlayAudio.alacCookie(0))
+        assertArrayEquals(AirPlayAudio.alacCookie(352), AirPlayAudio.alacCookie(31))
         assertArrayEquals(AirPlayAudio.alacCookie(352), AirPlayAudio.alacCookie(100_000))
     }
 

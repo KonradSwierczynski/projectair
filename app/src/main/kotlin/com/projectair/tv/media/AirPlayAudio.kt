@@ -50,7 +50,7 @@ object AirPlayAudio {
      * sender announced ([samplesPerFrame], 352 in practice).
      */
     fun alacCookie(samplesPerFrame: Int): ByteArray {
-        val frameLength = if (samplesPerFrame in 1..MAX_ALAC_FRAME) samplesPerFrame else 352
+        val frameLength = if (samplesPerFrame in MIN_ALAC_FRAME..MAX_ALAC_FRAME) samplesPerFrame else 352
         val bytes = ByteArray(36)
         var i = 0
         fun int(v: Int) {
@@ -91,5 +91,7 @@ object AirPlayAudio {
         return if (frame.size > header) frame.copyOfRange(header, frame.size) else frame
     }
 
+    /** The native decoder refuses shorter frames (see `alac_wrapper.cpp`). */
+    private const val MIN_ALAC_FRAME = 32
     private const val MAX_ALAC_FRAME = 4096
 }

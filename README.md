@@ -141,7 +141,8 @@ its settings and paired devices.
 ```
 app/src/main/cpp/            native code
   third_party/               UxPlay, libplist, openssl-cmake, alac (git submodules)
-  patches/                   fixes applied to a copy of UxPlay's lib/ at build time
+  patches/uxplay/, alac/     fixes applied at build time to copies of UxPlay's lib/ and
+                             Apple's ALAC decoder
   dnssd_android.c            builds the service records UxPlay normally registers itself
   raop_callbacks.c           UxPlay callbacks → Kotlin
   native_bridge.c            JNI entry points
