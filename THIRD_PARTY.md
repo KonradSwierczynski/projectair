@@ -14,6 +14,12 @@ ProjectAIR is built on the following projects.
 | AndroidX, Jetpack Compose, Compose for TV | App framework and UI | Apache-2.0 | https://developer.android.com/jetpack |
 | Kotlin, kotlinx.coroutines | Language and concurrency | Apache-2.0 | https://kotlinlang.org |
 
+## Changes to UxPlay and ALAC
+
+The submodules are not edited. The build compiles copies of UxPlay's `lib/` and of the ALAC
+`codec/` directory with the patches in `app/src/main/cpp/patches/uxplay/` and
+`app/src/main/cpp/patches/alac/` applied; each patch file begins with what it changes and why.
+
 ## Acknowledgement
 
 The way UxPlay is embedded in an Android app here — compiling its library with the NDK,

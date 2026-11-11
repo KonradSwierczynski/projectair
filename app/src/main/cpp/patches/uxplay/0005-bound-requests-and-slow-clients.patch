@@ -1,0 +1,247 @@
+Bound what a client can make the server hold, and for how long.
+
+- The request body grew without limit, by realloc() for every 1 KB piece:
+  a large Content-Length exhausted memory (and copying it took quadratic
+  time). Bodies over 8 MB are now dropped while they arrive and answered
+  with 413, and the buffer grows geometrically.
+- The url and headers grew without limit until conn_request checked them,
+  after the whole request had arrived. The parse now fails past 32 KB or
+  64 headers, which closes the connection.
+- conn_request returned its 431 answer (header names over 64 characters,
+  more than 20 headers) unfinished; httpd asserts that a response is
+  finished, so builds with assertions aborted. The 431 and the new 413 are
+  finished now.
+- One thread serves every connection, and the first recv() of a request
+  waited for 8 bytes on a blocking socket: a client that sent one byte
+  stalled every other client. Accepted sockets now get 2 s receive and send
+  timeouts, and a client that is too slow is disconnected, also when it
+  does not read the answers.
+- send() could raise SIGPIPE after the client had closed its end.
+
+--- a/lib/http_request.c
++++ b/lib/http_request.c
+@@ -38,14 +38,37 @@
+ 
+     char *data;
+     int datalen;
++    int datacap;
++    /* the body was longer than MAX_BODY_BYTES: it was dropped, not stored */
++    bool body_too_large;
++    /* bytes of url and headers so far */
++    size_t header_bytes;
+ 
+     int complete;
+ };
+ 
++/* Limits for what a client can make the server hold. A request line with its headers
++ * is small (conn_request refuses headers over 1 KB anyway); the largest body is cover
++ * art, which is well below MAX_BODY_BYTES. */
++#define MAX_HEADER_BYTES (32 * 1024)
++#define MAX_HEADER_ENTRIES 128
++#define MAX_BODY_BYTES (8 * 1024 * 1024)
++
++/* Counts url and header bytes; nonzero ends the parse with an error, and httpd drops the connection. */
+ static int
++count_header_bytes(http_request_t *request, size_t length)
++{
++    request->header_bytes += length;
++    return request->header_bytes > MAX_HEADER_BYTES ? -1 : 0;
++}
++
++static int
+ on_url(llhttp_t *parser, const char *at, size_t length)
+ {
+     http_request_t *request = parser->data;
++    if (count_header_bytes(request, length)) {
++        return -1;
++    }
+     int urllen = request->url ? strlen(request->url) : 0;
+ 
+     request->url = realloc(request->url, urllen+length+1);
+@@ -63,6 +86,9 @@
+ on_header_field(llhttp_t *parser, const char *at, size_t length)
+ {
+     http_request_t *request = parser->data;
++    if (count_header_bytes(request, length)) {
++        return -1;
++    }
+ 
+     /* Check if our index is a value */
+     if (request->headers_index%2 == 1) {
+@@ -71,6 +97,9 @@
+ 
+     /* Allocate space for new field-value pair */
+     if (request->headers_index == request->headers_size) {
++        if (request->headers_size >= MAX_HEADER_ENTRIES) {
++            return -1;
++        }
+         request->headers_size += 2;
+         request->headers = realloc(request->headers,
+                                    request->headers_size*sizeof(char*));
+@@ -98,6 +127,9 @@
+ on_header_value(llhttp_t *parser, const char *at, size_t length)
+ {
+     http_request_t *request = parser->data;
++    if (count_header_bytes(request, length)) {
++        return -1;
++    }
+ 
+     /* Check if our index is a field */
+     if (request->headers_index%2 == 0) {
+@@ -124,12 +156,44 @@
+ {
+     http_request_t *request = parser->data;
+ 
+-    request->data = realloc(request->data, request->datalen + length);
+-    assert(request->data);
++    if (request->body_too_large) {
++        /* keep reading to the end of the request, without storing it */
++        return 0;
++    }
++    if (length > (size_t) (MAX_BODY_BYTES - request->datalen)) {
++        /* conn_request answers 413; the connection stays usable */
++        request->body_too_large = true;
++        free(request->data);
++        request->data = NULL;
++        request->datalen = 0;
++        request->datacap = 0;
++        return 0;
++    }
++    int needed = request->datalen + (int) length;
++    if (needed > request->datacap) {
++        /* grow geometrically: the body arrives in pieces of at most 1 KB (httpd.c) */
++        int cap = request->datacap ? request->datacap : 1024;
++        while (cap < needed) {
++            cap = (cap > MAX_BODY_BYTES / 2) ? MAX_BODY_BYTES : cap * 2;
++        }
++        char *grown = realloc(request->data, cap);
++        if (!grown) {
++            return -1;
++        }
++        request->data = grown;
++        request->datacap = cap;
++    }
+ 
+     memcpy(request->data+request->datalen, at, length);
+     request->datalen += length;
+     return 0;
++}
++
++int
++http_request_body_too_large(http_request_t *request)
++{
++    assert(request);
++    return request->body_too_large;
+ }
+ 
+ static int
+--- a/lib/http_request.h
++++ b/lib/http_request.h
+@@ -24,6 +24,7 @@
+ int http_request_add_data(http_request_t *request, const char *data, int datalen);
+ int http_request_is_complete(http_request_t *request);
+ int http_request_has_error(http_request_t *request);
++int http_request_body_too_large(http_request_t *request);
+ 
+ const char *http_request_get_error_name(http_request_t *request);
+ const char *http_request_get_error_description(http_request_t *request);
+--- a/lib/httpd.c
++++ b/lib/httpd.c
+@@ -29,6 +29,13 @@
+ #include "logger.h"
+ #include "utils.h"
+ 
++/* longest wait for a client in one recv() or send() on its connection */
++#define HTTPD_IO_TIMEOUT_SECONDS 2
++
++#ifndef MSG_NOSIGNAL
++#define MSG_NOSIGNAL 0
++#endif
++
+ static const char *typename[] = {
+     [CONNECTION_TYPE_UNKNOWN] = "Unknown",
+     [CONNECTION_TYPE_RAOP]    = "RAOP",
+@@ -300,6 +307,21 @@
+         return -1;
+     }
+ 
++    /* One thread serves every connection: a client that stops halfway through a request,
++     * or stops reading our answers, must not hold it up for longer than this. */
++#ifdef _WIN32
++    DWORD io_timeout = HTTPD_IO_TIMEOUT_SECONDS * 1000;
++#else
++    struct timeval io_timeout = { HTTPD_IO_TIMEOUT_SECONDS, 0 };
++#endif
++    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, (const char *) &io_timeout, sizeof(io_timeout));
++    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, (const char *) &io_timeout, sizeof(io_timeout));
++#ifdef SO_NOSIGPIPE
++    /* a client that closed its end must not raise SIGPIPE (macOS; Linux uses MSG_NOSIGNAL) */
++    int no_sigpipe = 1;
++    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &no_sigpipe, sizeof(no_sigpipe));
++#endif
++
+     local_saddrlen = sizeof(local_saddr);
+     ret = getsockname(fd, (struct sockaddr *)&local_saddr, &local_saddrlen);
+     if (ret == -1) {
+@@ -519,8 +541,14 @@
+                         httpd_remove_connection(httpd, connection, 0);
+                         break;
+                     } else if (ret == -1) {
+-                        if (errno == SOCKET_ERRORNAME(EAGAIN) || errno == SOCKET_ERRORNAME(EWOULDBLOCK) || errno == SOCKET_ERRORNAME(EINTR)) {
++                        if (errno == SOCKET_ERRORNAME(EINTR)) {
+                             continue;
++                        } else if (errno == SOCKET_ERRORNAME(EAGAIN) || errno == SOCKET_ERRORNAME(EWOULDBLOCK)) {
++                            /* the receive timeout passed before the first 8 bytes arrived */
++                            logger_log(httpd->logger, LOGGER_WARNING, "client on socket %d is too slow, closing",
++                                       connection->socket_fd);
++                            httpd_remove_connection(httpd, connection, 0);
++                            break;
+                         } else {
+                             httpd_remove_connection(httpd, connection, SOCKET_GET_ERROR());
+                             break;
+@@ -607,16 +635,24 @@
+                     data = http_response_get_data(response, &datalen);
+ 
+                     written = 0;
++                    bool send_failed = false;
+                     while (written < datalen) {
+-                        ret = send(connection->socket_fd, data+written, datalen-written, 0);
++                        ret = send(connection->socket_fd, data+written, datalen-written, MSG_NOSIGNAL);
+                         if (ret == -1) {
++                            if (errno == SOCKET_ERRORNAME(EINTR)) {
++                                continue;
++                            }
++                            /* closed, or not reading within the send timeout */
+                             logger_log(httpd->logger, LOGGER_ERR, "httpd error in sending data");
++                            send_failed = true;
+                             break;
+                         }
+                         written += ret;
+                     }
+ 
+-                    if (http_response_get_disconnect(response)) {
++                    if (send_failed) {
++                        httpd_remove_connection(httpd, connection, 0);
++                    } else if (http_response_get_disconnect(response)) {
+                         logger_log(httpd->logger, LOGGER_INFO, "Disconnecting on software request");
+                         httpd_remove_connection(httpd, connection, 0);
+                     }
+--- a/lib/raop.c
++++ b/lib/raop.c
+@@ -246,6 +246,16 @@
+                    num_fields, (int) max_field_len, (int) max_value_len);
+         *response = http_response_create();
+         http_response_init(*response, protocol, 431, "Request Header Fields Too Large");
++        /* httpd sends only finished responses (it asserts this) */
++        http_response_finish(*response, NULL, 0);
++        return;
++    }
++    if (http_request_body_too_large(request)) {
++        /* the body was dropped while it arrived (http_request.c) */
++        logger_log(raop->logger, LOGGER_ERR, "rejecting %s %s: the body is too large", method, url);
++        *response = http_response_create();
++        http_response_init(*response, protocol, 413, "Payload Too Large");
++        http_response_finish(*response, NULL, 0);
+         return;
+     }
+ 

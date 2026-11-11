@@ -86,6 +86,65 @@ new_string(JNIEnv *env, const char *str)
     return (*env)->NewStringUTF(env, str ? str : "");
 }
 
+/* String(byte[], Charset) and StandardCharsets.UTF_8, for text that comes from the network */
+static jclass g_string_class = NULL;
+static jmethodID g_string_from_bytes = NULL;
+static jobject g_utf8 = NULL;
+
+/* Longest client text (device ID, name, model) passed on; longer text is cut. */
+#define MAX_CLIENT_TEXT 256
+
+static int
+init_client_text(JNIEnv *env)
+{
+    if (g_string_class) return 0;
+    jclass string_class = (*env)->FindClass(env, "java/lang/String");
+    jclass charsets = string_class ? (*env)->FindClass(env, "java/nio/charset/StandardCharsets") : NULL;
+    jfieldID utf8_field = charsets ? (*env)->GetStaticFieldID(env, charsets, "UTF_8", "Ljava/nio/charset/Charset;") : NULL;
+    jmethodID ctor = string_class ? (*env)->GetMethodID(env, string_class, "<init>", "([BLjava/nio/charset/Charset;)V") : NULL;
+    jobject utf8 = utf8_field ? (*env)->GetStaticObjectField(env, charsets, utf8_field) : NULL;
+    int ok = string_class && ctor && utf8;
+    if (ok) {
+        g_string_class = (*env)->NewGlobalRef(env, string_class);
+        g_utf8 = (*env)->NewGlobalRef(env, utf8);
+        g_string_from_bytes = ctor;
+        ok = g_string_class && g_utf8;
+    }
+    (*env)->ExceptionClear(env);
+    if (utf8) (*env)->DeleteLocalRef(env, utf8);
+    if (charsets) (*env)->DeleteLocalRef(env, charsets);
+    if (string_class) (*env)->DeleteLocalRef(env, string_class);
+    return ok ? 0 : -1;
+}
+
+/*
+ * Text a client chose (its name, model, device ID): it can be any bytes, and
+ * NewStringUTF aborts the process on text that is not modified UTF-8. Decoded
+ * as UTF-8 instead, which replaces what is not valid; cut to MAX_CLIENT_TEXT
+ * bytes. Returns NULL only if the JVM is out of memory.
+ */
+static jstring
+new_client_string(JNIEnv *env, const char *str)
+{
+    size_t len = str ? strnlen(str, MAX_CLIENT_TEXT) : 0;
+    if (!g_string_class || len == 0) {
+        return (*env)->NewStringUTF(env, "");
+    }
+    jbyteArray bytes = (*env)->NewByteArray(env, (jsize) len);
+    if (!bytes) {
+        clear_exception(env);
+        return NULL;
+    }
+    (*env)->SetByteArrayRegion(env, bytes, 0, (jsize) len, (const jbyte *) str);
+    jstring result = (jstring) (*env)->NewObject(env, g_string_class, g_string_from_bytes, bytes, g_utf8);
+    if ((*env)->ExceptionCheck(env)) {
+        clear_exception(env);
+        result = NULL;
+    }
+    (*env)->DeleteLocalRef(env, bytes);
+    return result;
+}
+
 /*
  * Whether str is short printable ASCII. Header values come from the network
  * as they are, and NewStringUTF aborts the process on text that is not
@@ -140,6 +199,12 @@ int
 raop_callbacks_init(callback_ctx_t *ctx, JNIEnv *env, jobject events)
 {
     memset(ctx, 0, sizeof(*ctx));
+
+    /* here, on a Java thread: FindClass from UxPlay's threads would only see system classes */
+    if (init_client_text(env) < 0) {
+        LOGE("could not set up decoding of client text");
+        return -1;
+    }
 
     jclass cls = (*env)->GetObjectClass(env, events);
 #define METHOD(field, name, sig)                                         \
@@ -259,22 +324,26 @@ static void
 cb_report_client_request(void *cls, char *deviceid, char *model, char *name, bool *admit)
 {
     callback_ctx_t *ctx = (callback_ctx_t *) cls;
+    /* whatever goes wrong here refuses the client */
+    *admit = false;
     JNIEnv *env = get_env();
     if (!env || !ctx->events) {
-        *admit = true;
         return;
     }
-    jstring jdevice = new_string(env, deviceid);
-    jstring jmodel = new_string(env, model);
-    jstring jname = new_string(env, name);
-    jboolean result = (*env)->CallBooleanMethod(env, ctx->events, ctx->on_client_request, jdevice, jmodel, jname);
-    if ((*env)->ExceptionCheck(env)) {
-        clear_exception(env);
-        result = JNI_TRUE;
+    jstring jdevice = new_client_string(env, deviceid);
+    jstring jmodel = new_client_string(env, model);
+    jstring jname = new_client_string(env, name);
+    jboolean result = JNI_FALSE;
+    if (jdevice && jmodel && jname) {
+        result = (*env)->CallBooleanMethod(env, ctx->events, ctx->on_client_request, jdevice, jmodel, jname);
+        if ((*env)->ExceptionCheck(env)) {
+            clear_exception(env);
+            result = JNI_FALSE;
+        }
     }
-    (*env)->DeleteLocalRef(env, jdevice);
-    (*env)->DeleteLocalRef(env, jmodel);
-    (*env)->DeleteLocalRef(env, jname);
+    if (jdevice) (*env)->DeleteLocalRef(env, jdevice);
+    if (jmodel) (*env)->DeleteLocalRef(env, jmodel);
+    if (jname) (*env)->DeleteLocalRef(env, jname);
     *admit = (result == JNI_TRUE);
 }
 
@@ -291,9 +360,10 @@ cb_display_pin(void *cls, char *pin)
 }
 
 /*
- * A client finished PIN pairing and was admitted: remember its public key so
- * that check_register lets it in next time without a PIN. Only called when
- * the session paired with a PIN.
+ * A client finished PIN pairing on this connection: remember its public key
+ * so that check_register lets it in next time without a PIN. Only called
+ * when the session paired with a PIN, at the session SETUP and before
+ * report_client_request (patches/uxplay/0003-enforce-pin-pairing.patch).
  */
 static void
 cb_register_client(void *cls, const char *device_id, const char *pk_str, const char *name)
@@ -301,14 +371,16 @@ cb_register_client(void *cls, const char *device_id, const char *pk_str, const c
     callback_ctx_t *ctx = (callback_ctx_t *) cls;
     JNIEnv *env = get_env();
     if (!env || !ctx->events || !device_id || !pk_str) return;
-    jstring jdevice = new_string(env, device_id);
-    jstring jpk = new_string(env, pk_str);
-    jstring jname = new_string(env, name);
-    (*env)->CallVoidMethod(env, ctx->events, ctx->on_register_client, jdevice, jpk, jname);
+    jstring jdevice = new_client_string(env, device_id);
+    jstring jpk = new_string(env, pk_str);   /* base64 that UxPlay made: ASCII */
+    jstring jname = new_client_string(env, name);
+    if (jdevice && jpk && jname) {
+        (*env)->CallVoidMethod(env, ctx->events, ctx->on_register_client, jdevice, jpk, jname);
+    }
     clear_exception(env);
-    (*env)->DeleteLocalRef(env, jdevice);
-    (*env)->DeleteLocalRef(env, jpk);
-    (*env)->DeleteLocalRef(env, jname);
+    if (jdevice) (*env)->DeleteLocalRef(env, jdevice);
+    if (jpk) (*env)->DeleteLocalRef(env, jpk);
+    if (jname) (*env)->DeleteLocalRef(env, jname);
 }
 
 /*

@@ -1,0 +1,196 @@
+Refuse malformed requests instead of crashing or reading out of bounds.
+
+- pair-verify with a small-order X25519 key made EVP_PKEY_derive fail, and
+  handle_error() in crypto.c called exit(). x25519_derive_secret() now
+  returns an error and the handshake fails. ed25519_verify() counts an
+  OpenSSL error as a failed verification. Starting the handshake again no
+  longer leaks the previous keys.
+- pair-setup-pin step 3 copied 32 and 16 bytes from epk and authTag whatever
+  their length; the session SETUP copied 16 and 72 bytes from eiv and ekey.
+- /fp-setup used byte 14 of the request as an index into the four FairPlay
+  replies and sent back 142 bytes from wherever it pointed.
+- Without HLS support, an HTTP/1.1 request that carries a CSeq header still
+  reached the AirPlay video handlers (http_handlers.h), several of which
+  dereference data that may be missing. Only RTSP/1.0 is served now unless
+  HLS is on.
+- A pair-setup-pin request without headers passed NULL to strstr().
+
+diff --color -ruN s3/lib/crypto.c s4/lib/crypto.c
+--- a/lib/crypto.c
++++ b/lib/crypto.c
+@@ -242,8 +242,11 @@
+     }
+ }
+ 
+-void x25519_derive_secret(unsigned char secret[X25519_KEY_SIZE], const x25519_key_t *ours, const x25519_key_t *theirs) {
++/* Returns 0, or -1 if no secret can be derived: the peer's key comes from the network,
++ * and OpenSSL refuses a small-order point (the shared secret would be all zeros). */
++int x25519_derive_secret(unsigned char secret[X25519_KEY_SIZE], const x25519_key_t *ours, const x25519_key_t *theirs) {
+     EVP_PKEY_CTX *pctx;
++    int ret = -1;
+ 
+     assert(ours);
+     assert(theirs);
+@@ -252,16 +255,15 @@
+     if (!pctx) {
+         handle_error(__func__);
+     }
+-    if (!EVP_PKEY_derive_init(pctx)) {
+-        handle_error(__func__);
++    if (EVP_PKEY_derive_init(pctx) > 0 &&
++        EVP_PKEY_derive_set_peer(pctx, theirs->pkey) > 0 &&
++        EVP_PKEY_derive(pctx, secret, &(size_t) {X25519_KEY_SIZE}) > 0) {
++        ret = 0;
++    } else {
++        memset(secret, 0, X25519_KEY_SIZE);
+     }
+-    if (!EVP_PKEY_derive_set_peer(pctx, theirs->pkey)) {
+-        handle_error(__func__);
+-    }
+-    if (!EVP_PKEY_derive(pctx, secret, &(size_t) {X25519_KEY_SIZE})) {
+-        handle_error(__func__);
+-    }
+     EVP_PKEY_CTX_free(pctx);
++    return ret;
+ }
+ 
+ // GCM AES 128
+@@ -473,13 +475,13 @@
+         handle_error(__func__);
+     }
+ 
+-    if (!EVP_DigestVerifyInit(mctx, NULL, NULL, NULL, key->pkey)) {
+-        handle_error(__func__);
++    /* the key and the signature come from the network: an error is a failed verification */
++    int ret = 0;
++    if (EVP_DigestVerifyInit(mctx, NULL, NULL, NULL, key->pkey) > 0) {
++        ret = EVP_DigestVerify(mctx, signature, signature_len, data, data_len);
+     }
+-
+-    int ret = EVP_DigestVerify(mctx, signature, signature_len, data, data_len);
+     if (ret < 0) {
+-        handle_error(__func__);
++        ret = 0;
+     }
+ 
+     EVP_MD_CTX_free(mctx);
+diff --color -ruN s3/lib/crypto.h s4/lib/crypto.h
+--- a/lib/crypto.h
++++ b/lib/crypto.h
+@@ -69,7 +69,7 @@
+ int get_random_bytes(unsigned char *buf, int num);
+ void pk_to_base64(const unsigned char *pk, int pk_len, char *pk_base64, int len);
+   
+-void x25519_derive_secret(unsigned char secret[X25519_KEY_SIZE], const x25519_key_t *ours, const x25519_key_t *theirs);
++int x25519_derive_secret(unsigned char secret[X25519_KEY_SIZE], const x25519_key_t *ours, const x25519_key_t *theirs);
+ 
+ // GCM AES 128
+ 
+diff --color -ruN s3/lib/fairplay_playfair.c s4/lib/fairplay_playfair.c
+--- a/lib/fairplay_playfair.c
++++ b/lib/fairplay_playfair.c
+@@ -56,6 +56,10 @@
+     }
+ 
+     int mode = req[14];
++    if (mode < 0 || mode >= (int) (sizeof(reply_message) / sizeof(reply_message[0]))) {
++        /* there are four replies; a larger mode would read past them */
++        return -1;
++    }
+     memcpy(res, reply_message[mode], 142);
+     fp->keymsglen = 0;
+     return 0;
+diff --color -ruN s3/lib/pairing.c s4/lib/pairing.c
+--- a/lib/pairing.c
++++ b/lib/pairing.c
+@@ -170,12 +170,21 @@
+         return -1;
+     }
+ 
++    /* a client may start the handshake again: drop the keys of the previous attempt */
++    x25519_key_destroy(session->ecdh_theirs);
++    ed25519_key_destroy(session->ed_theirs);
++    x25519_key_destroy(session->ecdh_ours);
++
+     session->ecdh_theirs = x25519_key_from_raw(ecdh_key);
+     session->ed_theirs = ed25519_key_from_raw(ed_key);
+ 
+     session->ecdh_ours = x25519_key_generate();
+ 
+-    x25519_derive_secret(session->ecdh_secret, session->ecdh_ours, session->ecdh_theirs);
++    if (x25519_derive_secret(session->ecdh_secret, session->ecdh_ours, session->ecdh_theirs)) {
++        /* unusable client key: no handshake, so pair-verify step 2 cannot finish one */
++        session->status = STATUS_SETUP;
++        return -2;
++    }
+ 
+     session->status = STATUS_HANDSHAKE;
+     return 0;
+diff --color -ruN s3/lib/raop.c s4/lib/raop.c
+--- a/lib/raop.c
++++ b/lib/raop.c
+@@ -275,6 +275,12 @@
+         logger_log(raop->logger, LOGGER_INFO, "ignoring AirPlay video streaming request (use option -hls to activate HLS support)");
+         return;
+     }
++    /* The HTTP handlers (http_handlers.h) serve AirPlay video only. Without HLS support
++     * they must not be reached either, also not by an HTTP/1.1 request that carries a CSeq. */
++    if (!raop->hls_support && strcmp(protocol, "RTSP/1.0")) {
++        logger_log(raop->logger, LOGGER_INFO, "ignoring %s request without HLS support", protocol);
++        return;
++    }
+ 
+     const char *client_session_id = http_request_get_header(request, "X-Apple-Session-ID");
+     const char *host = http_request_get_header(request, "Host");
+diff --color -ruN s3/lib/raop_handlers.h s4/lib/raop_handlers.h
+--- a/lib/raop_handlers.h
++++ b/lib/raop_handlers.h
+@@ -356,9 +356,11 @@
+     if (request_datalen > 0) {
+         char *header_str= NULL; 
+         http_request_get_header_string(request, &header_str);
+-        logger_log(raop->logger, LOGGER_INFO, "request header: %s", header_str);
+-        data_is_plist = (strstr(header_str,"apple-binary-plist") != NULL);
+-        free(header_str);
++        if (header_str) {
++            logger_log(raop->logger, LOGGER_INFO, "request header: %s", header_str);
++            data_is_plist = (strstr(header_str,"apple-binary-plist") != NULL);
++            free(header_str);
++        }
+     }
+     if (!data_is_plist) {
+         logger_log(raop->logger, LOGGER_INFO, "did not receive expected plist from client, request_datalen = %d",
+@@ -492,6 +494,14 @@
+         int ret = 0;
+         plist_get_data_val(req_epk_node, &client_epk, &client_epk_len); 
+         plist_get_data_val(req_authtag_node, &client_authtag, &client_authtag_len);
++        if (client_epk_len != ED25519_KEY_SIZE || client_authtag_len != GCM_AUTHTAG_SIZE) {
++            logger_log(raop->logger, LOGGER_ERR, "pair-setup-pin (step 3): epk is %d bytes, authTag %d bytes",
++                       (int) client_epk_len, (int) client_authtag_len);
++            free (client_authtag);
++            free (client_epk);
++            plist_free(req_root_node);
++            goto authentication_failed;
++        }
+ 
+         if (logger_debug) {
+             char *str = utils_data_to_string((const unsigned char *) client_epk, client_epk_len, 16);
+@@ -737,6 +747,18 @@
+ 
+     if (PLIST_IS_DATA(req_eiv_node) && PLIST_IS_DATA(req_ekey_node)) {
+         // The first SETUP call that initializes keys and timing
++
++        /* eiv and ekey are copied as 16 and 72 bytes below */
++        uint64_t eiv_size = 0, ekey_size = 0;
++        plist_get_data_ptr(req_eiv_node, &eiv_size);
++        plist_get_data_ptr(req_ekey_node, &ekey_size);
++        if (eiv_size < 16 || ekey_size < 72) {
++            logger_log(raop->logger, LOGGER_ERR, "SETUP: eiv is %d bytes, ekey %d bytes", (int) eiv_size, (int) ekey_size);
++            plist_free(res_root_node);
++            plist_free(req_root_node);
++            http_response_init(response, "RTSP/1.0", 400, "Bad Request");
++            return;
++        }
+ 
+         unsigned char aesiv[16] = { 0 };
+         unsigned char aeskey[16] = { 0 };
