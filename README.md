@@ -44,6 +44,7 @@ library in an Android TV app.
 | v2 phase 1 – picture settings, lip-sync, stats overlay, diagnostics | picture settings, the lip-sync row and diagnostics verified on the projector; tested from an iPhone and reported working |
 | v2 phase 2 – AirPlay code, question before connecting, known devices | switches and screens verified on the projector; tested from an iPhone and reported working. The code used to vanish 5 s after the device closed its connection; fixed, and that it now stays was checked with a simulated pairing request, not yet again from an iPhone |
 | v2 phase 3 – music streaming | playback with cover, track details and progress confirmed from an iPhone; the Now Playing layout was fixed afterwards and checked on the projector with sample data |
+| Release build and own artwork | signing checked with a throwaway key; icon, banner and notification icon checked on the projector as Android draws them. Not yet built with the real key, installed as a release, or seen on the launcher |
 
 Also not yet verified on the projector: starting at boot (needs a projector restart), opening
 automatically when mirroring starts, and the stop-mirroring dialog.
