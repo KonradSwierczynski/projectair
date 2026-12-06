@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="background">#FF0B1016</color>
-    <color name="brand">#FF3DA9FC</color>
+    <!-- behind the black logo on the launcher icon -->
+    <color name="icon_background">#FFFFFFFF</color>
 </resources>
