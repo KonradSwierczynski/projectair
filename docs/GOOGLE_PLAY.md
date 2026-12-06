@@ -36,7 +36,7 @@ meet) and the Play requirements for TV apps.
 | App bundle instead of an APK (TV-G1) | done: `./gradlew bundleRelease` writes `app/build/outputs/bundle/release/ProjectAIR-<version>-release.aab`, signed like the APK | nothing |
 | Media controls in the system while audio plays in the background (TV-NP) | done: while music plays, a media session shows a Now Playing card (title, artist, cover, progress) that leads back to the app, and media keys reach the sending device (`service/MusicSession.kt`) | nothing |
 | Offered to TV devices only | done: `android.software.leanback` is required | nothing |
-| Privacy policy on a public web page | written: [`docs/PRIVACY.md`](PRIVACY.md) | publish it at a public address (the repository is private; a public repository's file view, GitHub Pages or any web page will do) |
+| Privacy policy on a public web page | done: [`docs/PRIVACY.md`](PRIVACY.md), public at https://github.com/KonradSwierczynski/projectair/blob/main/docs/PRIVACY.md | nothing |
 | Target API level 34 or higher for TV apps | 34 | nothing |
 | Minimum API level 31 or lower (TV-PS) | 28 | nothing |
 | 32-bit and 64-bit, 16 KB page sizes (TV-G6) | both ABIs; the 64-bit libraries are 16 KB-aligned (checked on 2.0.1) | nothing |
@@ -84,7 +84,7 @@ that DRM video cannot be mirrored, and where the source code is.
 
 On the Play Console's **App content** page fill in:
 
-- **Privacy policy:** the public address of `docs/PRIVACY.md` (step 1).
+- **Privacy policy:** https://github.com/KonradSwierczynski/projectair/blob/main/docs/PRIVACY.md
 - **Data safety:** no data collected, no data shared.
 - **Ads:** none. **App access:** no sign-in needed.
 - **Content rating** questionnaire and **target audience** (not aimed at children).
