@@ -28,12 +28,12 @@
     <string name="network_other">Netwerk</string>
     <string name="network_port">poort %1$d</string>
     <string name="since_time">sinds %1$s</string>
-    <string name="boot_start_on">start samen met de projector</string>
-    <string name="boot_start_off">start niet samen met de projector</string>
+    <string name="boot_start_on">start samen met de tv</string>
+    <string name="boot_start_off">start niet samen met de tv</string>
     <string name="stream_frames_shown">getoonde beelden: %1$d</string>
     <string name="stream_frames_dropped">overgeslagen: %1$d</string>
     <string name="hint_connect">Op je iPhone, iPad of Mac: Bedieningspaneel → Synchrone weergave → %1$s</string>
-    <string name="hint_off">AirPlay staat uit. De projector is niet zichtbaar voor Apple-apparaten.</string>
+    <string name="hint_off">AirPlay staat uit. De tv is niet zichtbaar voor Apple-apparaten.</string>
     <string name="action_turn_off">Zet AirPlay uit</string>
     <string name="action_turn_on">Zet AirPlay aan</string>
     <string name="action_settings">Instellingen</string>
@@ -42,10 +42,10 @@
     <string name="setting_name_detail">Zichtbaar in de AirPlay-lijst op Apple-apparaten</string>
     <string name="setting_name_pending">Verandert in ‘%1$s’ zodra het verbonden apparaat weg is</string>
     <string name="setting_airplay">AirPlay</string>
-    <string name="setting_airplay_on">De projector is zichtbaar voor Apple-apparaten op dit netwerk</string>
-    <string name="setting_airplay_off">Uit: de projector is niet zichtbaar en er draait niets</string>
-    <string name="setting_boot">Starten met de projector</string>
-    <string name="setting_boot_detail">Direct klaar zodra de projector aangaat, zonder deze app te openen</string>
+    <string name="setting_airplay_on">De tv is zichtbaar voor Apple-apparaten op dit netwerk</string>
+    <string name="setting_airplay_off">Uit: de tv is niet zichtbaar en er draait niets</string>
+    <string name="setting_boot">Starten met de tv</string>
+    <string name="setting_boot_detail">Direct klaar zodra de tv aangaat, zonder deze app te openen</string>
     <string name="setting_auto_open">Openen bij synchrone weergave</string>
     <string name="setting_auto_open_off">Het beeld is alleen te zien terwijl deze app open is</string>
     <string name="setting_auto_open_on">Komt vanaf elk scherm naar voren en verdwijnt daarna weer</string>
@@ -69,15 +69,14 @@
     <string name="action_keep_watching">Verder kijken</string>
     <string name="error_engine">De AirPlay-engine kon niet worden gestart.</string>
     <string name="error_listener">De AirPlay-ontvangst kon niet worden gestart.</string>
-    <string name="error_announce">De projector kon niet op het netwerk worden aangekondigd (fout %1$d).</string>
+    <string name="error_announce">De tv kon niet op het netwerk worden aangekondigd (fout %1$d).</string>
     <string name="setting_picture">Beeld en geluid</string>
     <string name="setting_picture_detail">Resolutie, beeldsnelheid, beeldgrootte en lipsynchronisatie</string>
     <string name="picture_resolution">Resolutie</string>
-    <string name="picture_resolution_detail">Wordt bij het verbinden aan het apparaat gevraagd</string>
     <string name="resolution_auto">Automatisch</string>
-    <string name="resolution_auto_detail">%1$d × %2$d: de resolutie van de projector, hoogstens 1080p</string>
+    <string name="resolution_auto_detail">%1$d × %2$d: de resolutie van de tv, hoogstens 1080p</string>
     <string name="resolution_1080_detail">1920 × 1080 · het scherpste beeld</string>
-    <string name="resolution_720_detail">1280 × 720 · minder belasting voor netwerk en projector</string>
+    <string name="resolution_720_detail">1280 × 720 · minder belasting voor netwerk en tv</string>
     <string name="picture_frame_rate">Beeldsnelheid</string>
     <string name="frame_rate_value">%1$d beelden per seconde</string>
     <string name="frame_rate_short">%1$d fps</string>
@@ -134,7 +133,7 @@
 
     <string name="setting_pin">AirPlay-code vereisen</string>
     <string name="setting_pin_off">Elk Apple-apparaat op dit netwerk kan verbinding maken</string>
-    <string name="setting_pin_on">Een nieuw apparaat moet één keer een code invoeren die op de projector verschijnt</string>
+    <string name="setting_pin_on">Een nieuw apparaat moet één keer een code invoeren die op de tv verschijnt</string>
     <string name="setting_pin_needs_permission">Zonder toestemming om boven andere apps te verschijnen, kunnen nieuwe apparaten alleen koppelen terwijl deze app open is</string>
     <string name="pin_title">AirPlay-code</string>
     <string name="pin_detail">Voer deze code in op de iPhone, iPad of Mac die verbinding maakt. Er wordt per apparaat maar één keer om gevraagd.</string>
@@ -142,7 +141,7 @@
 
     <string name="setting_ask">Vragen voor verbinden</string>
     <string name="setting_ask_off">Apparaten verbinden zonder te vragen; geblokkeerde apparaten worden geweigerd</string>
-    <string name="setting_ask_on">Een nieuw apparaat wacht tot het op de projector wordt toegestaan</string>
+    <string name="setting_ask_on">Een nieuw apparaat wacht tot het op de tv wordt toegestaan</string>
     <string name="setting_ask_needs_permission">Zonder toestemming om boven andere apps te verschijnen, worden nieuwe apparaten geweigerd zolang deze app gesloten is</string>
     <string name="setting_devices">Apparaten</string>
     <string name="setting_devices_detail">Apple-apparaten die verbinding hebben gemaakt: vergeten, blokkeren of deblokkeren</string>

@@ -37,15 +37,15 @@
     <string name="network_port">port %1$d</string>
     <!-- %1$s: a time of day, e.g. 21:45 -->
     <string name="since_time">since %1$s</string>
-    <string name="boot_start_on">starts with the projector</string>
-    <string name="boot_start_off">does not start with the projector</string>
+    <string name="boot_start_on">starts with the TV</string>
+    <string name="boot_start_off">does not start with the TV</string>
     <string name="stream_frames_shown">frames shown: %1$d</string>
     <string name="stream_frames_dropped">dropped: %1$d</string>
 
     <!-- Home screen: hint and buttons. "Control Center" and "Screen Mirroring" are
          the names Apple uses for these in iOS; use Apple's wording in each language. -->
     <string name="hint_connect">On your iPhone, iPad or Mac: Control Center → Screen Mirroring → %1$s</string>
-    <string name="hint_off">AirPlay is off. The projector is not visible to Apple devices.</string>
+    <string name="hint_off">AirPlay is off. The TV is not visible to Apple devices.</string>
     <string name="action_turn_off">Turn AirPlay off</string>
     <string name="action_turn_on">Turn AirPlay on</string>
     <string name="action_settings">Settings</string>
@@ -57,10 +57,10 @@
     <!-- %1$s: the new device name -->
     <string name="setting_name_pending">Changes to “%1$s” when the connected device leaves</string>
     <string name="setting_airplay">AirPlay</string>
-    <string name="setting_airplay_on">The projector is visible to Apple devices on this network</string>
-    <string name="setting_airplay_off">Off: the projector is not visible and nothing is running</string>
-    <string name="setting_boot">Start with the projector</string>
-    <string name="setting_boot_detail">Be ready as soon as the projector is switched on, without opening this app</string>
+    <string name="setting_airplay_on">The TV is visible to Apple devices on this network</string>
+    <string name="setting_airplay_off">Off: the TV is not visible and nothing is running</string>
+    <string name="setting_boot">Start with the TV</string>
+    <string name="setting_boot_detail">Be ready as soon as the TV is switched on, without opening this app</string>
     <string name="setting_auto_open">Open when mirroring starts</string>
     <string name="setting_auto_open_off">Mirroring only shows while this app is open</string>
     <string name="setting_auto_open_on">Comes to the front from any screen, and steps back afterwards</string>
@@ -93,20 +93,19 @@
     <string name="error_engine">The AirPlay engine could not be started.</string>
     <string name="error_listener">The AirPlay listener could not be started.</string>
     <!-- %1$d: system error code -->
-    <string name="error_announce">The projector could not be announced on the network (error %1$d).</string>
+    <string name="error_announce">The TV could not be announced on the network (error %1$d).</string>
 
     <!-- Picture settings -->
     <string name="setting_picture">Picture and sound</string>
     <string name="setting_picture_detail">Resolution, frame rate, fit or fill, and lip sync</string>
     <string name="picture_resolution">Resolution</string>
-    <string name="picture_resolution_detail">Requested from the device when it connects</string>
     <string name="resolution_auto">Automatic</string>
     <!-- %1$d × %2$d: width and height in pixels -->
-    <string name="resolution_auto_detail">%1$d × %2$d: the projector\'s own size, at most 1080p</string>
+    <string name="resolution_auto_detail">%1$d × %2$d: the TV\'s own size, at most 1080p</string>
     <string name="resolution_1080" translatable="false">1080p</string>
     <string name="resolution_720" translatable="false">720p</string>
     <string name="resolution_1080_detail">1920 × 1080 · the sharpest picture</string>
-    <string name="resolution_720_detail">1280 × 720 · less load on the network and the projector</string>
+    <string name="resolution_720_detail">1280 × 720 · less load on the network and the TV</string>
     <string name="picture_frame_rate">Frame rate</string>
     <!-- %1$d: 30 or 60 -->
     <string name="frame_rate_value">%1$d frames per second</string>
@@ -184,7 +183,7 @@
     <!-- PIN protection. "AirPlay code" is Apple's name for the code an iPhone asks for; use Apple's wording in each language. -->
     <string name="setting_pin">Require an AirPlay code</string>
     <string name="setting_pin_off">Any Apple device on this network can connect</string>
-    <string name="setting_pin_on">A new device must enter a code shown on the projector, once</string>
+    <string name="setting_pin_on">A new device must enter a code shown on the TV, once</string>
     <string name="setting_pin_needs_permission">Without permission to appear on top, new devices can only pair while this app is open</string>
     <string name="pin_title">AirPlay code</string>
     <string name="pin_detail">Enter this code on the iPhone, iPad or Mac that is connecting. Each device is asked only once.</string>
@@ -193,7 +192,7 @@
     <!-- Ask before connecting and the device list -->
     <string name="setting_ask">Ask before connecting</string>
     <string name="setting_ask_off">Devices connect without asking; blocked devices are refused</string>
-    <string name="setting_ask_on">A new device waits until it is allowed on the projector</string>
+    <string name="setting_ask_on">A new device waits until it is allowed on the TV</string>
     <string name="setting_ask_needs_permission">Without permission to appear on top, new devices are refused while this app is closed</string>
     <string name="setting_devices">Devices</string>
     <string name="setting_devices_detail">Apple devices that have connected: forget, block or unblock them</string>
