@@ -43,6 +43,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +90,7 @@ fun DiagnosticsScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val facts = diagnosticFacts(state, controller, settings)
 
@@ -104,7 +106,7 @@ fun DiagnosticsScreen(
     var saveFailed by remember { mutableStateOf(false) }
     val title = stringResource(R.string.app_name) + " · " + stringResource(R.string.setting_diagnostics)
     val logTitle = stringResource(R.string.diag_log)
-    val savedText = { path: String -> context.getString(R.string.diag_saved, path) }
+    val savedText = { path: String -> resources.getString(R.string.diag_saved, path) }
 
     val saveFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { saveFocus.requestFocus() }
@@ -251,6 +253,8 @@ private fun diagnosticFacts(
     settings: SettingsStore,
 ): List<Pair<String, String>> {
     val context = LocalContext.current
+    // text from LocalResources, which is read again when the language or other configuration changes
+    val resources = LocalResources.current
     val resolution by settings.resolution.collectAsStateWithLifecycle(initialValue = VideoResolution.DEFAULT)
     val frameRate by settings.frameRate.collectAsStateWithLifecycle(initialValue = FrameRate.DEFAULT)
     val fit by settings.pictureFit.collectAsStateWithLifecycle(initialValue = PictureFit.DEFAULT)
@@ -270,11 +274,11 @@ private fun diagnosticFacts(
 
     fun decoder(used: String?, default: String?): String = when {
         used != null -> used
-        default != null -> context.getString(R.string.diag_decoder_unused, default)
-        else -> context.getString(R.string.diag_decoder_none)
+        default != null -> resources.getString(R.string.diag_decoder_unused, default)
+        else -> resources.getString(R.string.diag_decoder_none)
     }
     fun allowed(value: Boolean) =
-        context.getString(if (value) R.string.diag_allowed else R.string.setting_overlay_denied)
+        resources.getString(if (value) R.string.diag_allowed else R.string.setting_overlay_denied)
 
     return listOf(
         stringResource(R.string.diag_state) to stringResource(phaseTitle(state.phase)) +
