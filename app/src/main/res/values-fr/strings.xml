@@ -28,12 +28,12 @@
     <string name="network_other">Réseau</string>
     <string name="network_port">port %1$d</string>
     <string name="since_time">depuis %1$s</string>
-    <string name="boot_start_on">démarre avec le projecteur</string>
-    <string name="boot_start_off">ne démarre pas avec le projecteur</string>
+    <string name="boot_start_on">démarre avec le téléviseur</string>
+    <string name="boot_start_off">ne démarre pas avec le téléviseur</string>
     <string name="stream_frames_shown">images affichées : %1$d</string>
     <string name="stream_frames_dropped">ignorées : %1$d</string>
     <string name="hint_connect">Sur votre iPhone, iPad ou Mac : Centre de contrôle → Recopie de l\'écran → %1$s</string>
-    <string name="hint_off">AirPlay est désactivé. Le projecteur n\'est pas visible pour les appareils Apple.</string>
+    <string name="hint_off">AirPlay est désactivé. Le téléviseur n\'est pas visible pour les appareils Apple.</string>
     <string name="action_turn_off">Désactiver AirPlay</string>
     <string name="action_turn_on">Activer AirPlay</string>
     <string name="action_settings">Réglages</string>
@@ -42,10 +42,10 @@
     <string name="setting_name_detail">Affiché dans la liste AirPlay des appareils Apple</string>
     <string name="setting_name_pending">Deviendra « %1$s » quand l\'appareil connecté sera parti</string>
     <string name="setting_airplay">AirPlay</string>
-    <string name="setting_airplay_on">Le projecteur est visible pour les appareils Apple sur ce réseau</string>
-    <string name="setting_airplay_off">Désactivé : le projecteur n\'est pas visible et rien ne fonctionne en arrière-plan</string>
-    <string name="setting_boot">Démarrer avec le projecteur</string>
-    <string name="setting_boot_detail">Prêt dès que le projecteur est allumé, sans ouvrir cette app</string>
+    <string name="setting_airplay_on">Le téléviseur est visible pour les appareils Apple sur ce réseau</string>
+    <string name="setting_airplay_off">Désactivé : le téléviseur n\'est pas visible et rien ne fonctionne en arrière-plan</string>
+    <string name="setting_boot">Démarrer avec le téléviseur</string>
+    <string name="setting_boot_detail">Prêt dès que le téléviseur est allumé, sans ouvrir cette app</string>
     <string name="setting_auto_open">Ouvrir au début de la recopie</string>
     <string name="setting_auto_open_off">L\'image n\'apparaît que lorsque cette app est ouverte</string>
     <string name="setting_auto_open_on">Passe au premier plan depuis n\'importe quel écran, puis s\'efface</string>
@@ -69,15 +69,14 @@
     <string name="action_keep_watching">Continuer à regarder</string>
     <string name="error_engine">Le moteur AirPlay n\'a pas pu démarrer.</string>
     <string name="error_listener">L\'écoute AirPlay n\'a pas pu démarrer.</string>
-    <string name="error_announce">Le projecteur n\'a pas pu être annoncé sur le réseau (erreur %1$d).</string>
+    <string name="error_announce">Le téléviseur n\'a pas pu être annoncé sur le réseau (erreur %1$d).</string>
     <string name="setting_picture">Image et son</string>
     <string name="setting_picture_detail">Résolution, fréquence d\'images, taille de l\'image et synchronisation labiale</string>
     <string name="picture_resolution">Résolution</string>
-    <string name="picture_resolution_detail">Demandée à l\'appareil lors de la connexion</string>
     <string name="resolution_auto">Automatique</string>
-    <string name="resolution_auto_detail">%1$d × %2$d : la résolution du projecteur, 1080p au maximum</string>
+    <string name="resolution_auto_detail">%1$d × %2$d : la résolution du téléviseur, 1080p au maximum</string>
     <string name="resolution_1080_detail">1920 × 1080 · l\'image la plus nette</string>
-    <string name="resolution_720_detail">1280 × 720 · moins de charge pour le réseau et le projecteur</string>
+    <string name="resolution_720_detail">1280 × 720 · moins de charge pour le réseau et le téléviseur</string>
     <string name="picture_frame_rate">Fréquence d\'images</string>
     <string name="frame_rate_value">%1$d images par seconde</string>
     <string name="frame_rate_short">%1$d i/s</string>
@@ -134,7 +133,7 @@
 
     <string name="setting_pin">Exiger un code AirPlay</string>
     <string name="setting_pin_off">Tout appareil Apple de ce réseau peut se connecter</string>
-    <string name="setting_pin_on">Un nouvel appareil doit saisir une fois un code affiché sur le projecteur</string>
+    <string name="setting_pin_on">Un nouvel appareil doit saisir une fois un code affiché sur le téléviseur</string>
     <string name="setting_pin_needs_permission">Sans l’autorisation de s’afficher par-dessus les autres apps, les nouveaux appareils ne peuvent être jumelés que lorsque cette app est ouverte</string>
     <string name="pin_title">Code AirPlay</string>
     <string name="pin_detail">Saisissez ce code sur l’iPhone, l’iPad ou le Mac qui se connecte. Il n’est demandé qu’une fois par appareil.</string>
@@ -142,7 +141,7 @@
 
     <string name="setting_ask">Demander avant de connecter</string>
     <string name="setting_ask_off">Les appareils se connectent sans demande ; les appareils bloqués sont refusés</string>
-    <string name="setting_ask_on">Un nouvel appareil attend d’être autorisé sur le projecteur</string>
+    <string name="setting_ask_on">Un nouvel appareil attend d’être autorisé sur le téléviseur</string>
     <string name="setting_ask_needs_permission">Sans l’autorisation de s’afficher par-dessus les autres apps, les nouveaux appareils sont refusés lorsque cette app est fermée</string>
     <string name="setting_devices">Appareils</string>
     <string name="setting_devices_detail">Appareils Apple qui se sont connectés : les oublier, les bloquer ou les débloquer</string>

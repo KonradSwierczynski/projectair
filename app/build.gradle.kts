@@ -106,10 +106,6 @@ android {
         generateLocaleConfig = true
     }
 
-    lint {
-        // sideloaded, never published on the Play Store: its target API rule does not apply
-        disable += "ExpiredTargetSdkVersion"
-    }
 }
 
 // the APK is published under this name: ProjectAIR-<version>-release.apk

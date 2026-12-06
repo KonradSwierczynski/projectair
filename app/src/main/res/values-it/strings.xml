@@ -28,12 +28,12 @@
     <string name="network_other">Rete</string>
     <string name="network_port">porta %1$d</string>
     <string name="since_time">dalle %1$s</string>
-    <string name="boot_start_on">si avvia con il proiettore</string>
-    <string name="boot_start_off">non si avvia con il proiettore</string>
+    <string name="boot_start_on">si avvia con il televisore</string>
+    <string name="boot_start_off">non si avvia con il televisore</string>
     <string name="stream_frames_shown">fotogrammi mostrati: %1$d</string>
     <string name="stream_frames_dropped">scartati: %1$d</string>
     <string name="hint_connect">Su iPhone, iPad o Mac: Centro di Controllo → Duplica schermo → %1$s</string>
-    <string name="hint_off">AirPlay è disattivato. Il proiettore non è visibile ai dispositivi Apple.</string>
+    <string name="hint_off">AirPlay è disattivato. Il televisore non è visibile ai dispositivi Apple.</string>
     <string name="action_turn_off">Disattiva AirPlay</string>
     <string name="action_turn_on">Attiva AirPlay</string>
     <string name="action_settings">Impostazioni</string>
@@ -42,10 +42,10 @@
     <string name="setting_name_detail">Mostrato nell\'elenco AirPlay dei dispositivi Apple</string>
     <string name="setting_name_pending">Diventerà «%1$s» quando il dispositivo connesso si scollega</string>
     <string name="setting_airplay">AirPlay</string>
-    <string name="setting_airplay_on">Il proiettore è visibile ai dispositivi Apple su questa rete</string>
-    <string name="setting_airplay_off">Disattivato: il proiettore non è visibile e non c\'è nulla in esecuzione</string>
-    <string name="setting_boot">Avvia con il proiettore</string>
-    <string name="setting_boot_detail">Pronto non appena il proiettore viene acceso, senza aprire questa app</string>
+    <string name="setting_airplay_on">Il televisore è visibile ai dispositivi Apple su questa rete</string>
+    <string name="setting_airplay_off">Disattivato: il televisore non è visibile e non c\'è nulla in esecuzione</string>
+    <string name="setting_boot">Avvia con il televisore</string>
+    <string name="setting_boot_detail">Pronto non appena il televisore viene acceso, senza aprire questa app</string>
     <string name="setting_auto_open">Apri all\'inizio della duplicazione</string>
     <string name="setting_auto_open_off">L\'immagine si vede solo quando questa app è aperta</string>
     <string name="setting_auto_open_on">Passa in primo piano da qualsiasi schermata e poi si ritira</string>
@@ -69,15 +69,14 @@
     <string name="action_keep_watching">Continua a guardare</string>
     <string name="error_engine">Impossibile avviare il motore AirPlay.</string>
     <string name="error_listener">Impossibile avviare l\'ascolto AirPlay.</string>
-    <string name="error_announce">Impossibile annunciare il proiettore sulla rete (errore %1$d).</string>
+    <string name="error_announce">Impossibile annunciare il televisore sulla rete (errore %1$d).</string>
     <string name="setting_picture">Immagine e suono</string>
     <string name="setting_picture_detail">Risoluzione, fotogrammi al secondo, dimensione dell\'immagine e sincronizzazione labiale</string>
     <string name="picture_resolution">Risoluzione</string>
-    <string name="picture_resolution_detail">Richiesta al dispositivo quando si collega</string>
     <string name="resolution_auto">Automatica</string>
-    <string name="resolution_auto_detail">%1$d × %2$d: la risoluzione del proiettore, al massimo 1080p</string>
+    <string name="resolution_auto_detail">%1$d × %2$d: la risoluzione del televisore, al massimo 1080p</string>
     <string name="resolution_1080_detail">1920 × 1080 · l\'immagine più nitida</string>
-    <string name="resolution_720_detail">1280 × 720 · meno carico per la rete e il proiettore</string>
+    <string name="resolution_720_detail">1280 × 720 · meno carico per la rete e il televisore</string>
     <string name="picture_frame_rate">Fotogrammi al secondo</string>
     <string name="frame_rate_value">%1$d fotogrammi al secondo</string>
     <string name="frame_rate_short">%1$d fps</string>
@@ -134,7 +133,7 @@
 
     <string name="setting_pin">Richiedi codice AirPlay</string>
     <string name="setting_pin_off">Qualsiasi dispositivo Apple su questa rete può connettersi</string>
-    <string name="setting_pin_on">Un nuovo dispositivo deve inserire una volta un codice mostrato sul proiettore</string>
+    <string name="setting_pin_on">Un nuovo dispositivo deve inserire una volta un codice mostrato sul televisore</string>
     <string name="setting_pin_needs_permission">Senza il permesso di apparire sopra le altre app, i nuovi dispositivi possono essere abbinati solo mentre questa app è aperta</string>
     <string name="pin_title">Codice AirPlay</string>
     <string name="pin_detail">Inserisci questo codice sull’iPhone, iPad o Mac che si sta connettendo. Viene chiesto una sola volta per dispositivo.</string>
@@ -142,7 +141,7 @@
 
     <string name="setting_ask">Chiedi prima di connettere</string>
     <string name="setting_ask_off">I dispositivi si connettono senza chiedere; quelli bloccati vengono rifiutati</string>
-    <string name="setting_ask_on">Un nuovo dispositivo attende finché non viene consentito sul proiettore</string>
+    <string name="setting_ask_on">Un nuovo dispositivo attende finché non viene consentito sul televisore</string>
     <string name="setting_ask_needs_permission">Senza il permesso di apparire sopra le altre app, i nuovi dispositivi vengono rifiutati mentre questa app è chiusa</string>
     <string name="setting_devices">Dispositivi</string>
     <string name="setting_devices_detail">Dispositivi Apple che si sono connessi: dimenticali, bloccali o sbloccali</string>

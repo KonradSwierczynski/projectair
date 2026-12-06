@@ -28,12 +28,12 @@
     <string name="network_other">Sieć</string>
     <string name="network_port">port %1$d</string>
     <string name="since_time">od %1$s</string>
-    <string name="boot_start_on">uruchamia się razem z projektorem</string>
-    <string name="boot_start_off">nie uruchamia się razem z projektorem</string>
+    <string name="boot_start_on">uruchamia się razem z telewizorem</string>
+    <string name="boot_start_off">nie uruchamia się razem z telewizorem</string>
     <string name="stream_frames_shown">wyświetlone klatki: %1$d</string>
     <string name="stream_frames_dropped">pominięte: %1$d</string>
     <string name="hint_connect">Na iPhonie, iPadzie lub Macu: Centrum sterowania → Klonowanie ekranu → %1$s</string>
-    <string name="hint_off">AirPlay jest wyłączony. Projektor nie jest widoczny dla urządzeń Apple.</string>
+    <string name="hint_off">AirPlay jest wyłączony. Telewizor nie jest widoczny dla urządzeń Apple.</string>
     <string name="action_turn_off">Wyłącz AirPlay</string>
     <string name="action_turn_on">Włącz AirPlay</string>
     <string name="action_settings">Ustawienia</string>
@@ -42,10 +42,10 @@
     <string name="setting_name_detail">Widoczna na liście AirPlay na urządzeniach Apple</string>
     <string name="setting_name_pending">Zmieni się na „%1$s”, gdy połączone urządzenie się rozłączy</string>
     <string name="setting_airplay">AirPlay</string>
-    <string name="setting_airplay_on">Projektor jest widoczny dla urządzeń Apple w tej sieci</string>
-    <string name="setting_airplay_off">Wyłączone: projektor nie jest widoczny i nic nie działa w tle</string>
-    <string name="setting_boot">Uruchamiaj razem z projektorem</string>
-    <string name="setting_boot_detail">Gotowość od razu po włączeniu projektora, bez otwierania tej aplikacji</string>
+    <string name="setting_airplay_on">Telewizor jest widoczny dla urządzeń Apple w tej sieci</string>
+    <string name="setting_airplay_off">Wyłączone: telewizor nie jest widoczny i nic nie działa w tle</string>
+    <string name="setting_boot">Uruchamiaj razem z telewizorem</string>
+    <string name="setting_boot_detail">Gotowość od razu po włączeniu telewizora, bez otwierania tej aplikacji</string>
     <string name="setting_auto_open">Otwieraj po rozpoczęciu klonowania</string>
     <string name="setting_auto_open_off">Obraz jest widoczny tylko wtedy, gdy ta aplikacja jest otwarta</string>
     <string name="setting_auto_open_on">Pojawia się na wierzchu z dowolnego ekranu, a potem się chowa</string>
@@ -69,15 +69,14 @@
     <string name="action_keep_watching">Oglądaj dalej</string>
     <string name="error_engine">Nie udało się uruchomić silnika AirPlay.</string>
     <string name="error_listener">Nie udało się uruchomić nasłuchiwania AirPlay.</string>
-    <string name="error_announce">Nie udało się ogłosić projektora w sieci (błąd %1$d).</string>
+    <string name="error_announce">Nie udało się ogłosić telewizora w sieci (błąd %1$d).</string>
     <string name="setting_picture">Obraz i dźwięk</string>
     <string name="setting_picture_detail">Rozdzielczość, liczba klatek, dopasowanie obrazu i synchronizacja dźwięku</string>
     <string name="picture_resolution">Rozdzielczość</string>
-    <string name="picture_resolution_detail">Projektor prosi o nią urządzenie przy połączeniu</string>
     <string name="resolution_auto">Automatyczna</string>
-    <string name="resolution_auto_detail">%1$d × %2$d: rozdzielczość projektora, najwyżej 1080p</string>
+    <string name="resolution_auto_detail">%1$d × %2$d: rozdzielczość telewizora, najwyżej 1080p</string>
     <string name="resolution_1080_detail">1920 × 1080 · najostrzejszy obraz</string>
-    <string name="resolution_720_detail">1280 × 720 · mniejsze obciążenie sieci i projektora</string>
+    <string name="resolution_720_detail">1280 × 720 · mniejsze obciążenie sieci i telewizora</string>
     <string name="picture_frame_rate">Liczba klatek</string>
     <string name="frame_rate_value">%1$d klatek na sekundę</string>
     <string name="frame_rate_short">%1$d kl./s</string>
@@ -134,7 +133,7 @@
 
     <string name="setting_pin">Wymagaj kodu AirPlay</string>
     <string name="setting_pin_off">Każde urządzenie Apple w tej sieci może się połączyć</string>
-    <string name="setting_pin_on">Nowe urządzenie musi raz wpisać kod wyświetlony na projektorze</string>
+    <string name="setting_pin_on">Nowe urządzenie musi raz wpisać kod wyświetlony na telewizorze</string>
     <string name="setting_pin_needs_permission">Bez zgody na wyświetlanie na wierzchu nowe urządzenia można sparować tylko przy otwartej aplikacji</string>
     <string name="pin_title">Kod AirPlay</string>
     <string name="pin_detail">Wpisz ten kod na iPhonie, iPadzie lub Macu, który się łączy. Każde urządzenie podaje go tylko raz.</string>
@@ -142,7 +141,7 @@
 
     <string name="setting_ask">Pytaj przed połączeniem</string>
     <string name="setting_ask_off">Urządzenia łączą się bez pytania; zablokowane są odrzucane</string>
-    <string name="setting_ask_on">Nowe urządzenie czeka, aż zezwolisz na nie na projektorze</string>
+    <string name="setting_ask_on">Nowe urządzenie czeka, aż zezwolisz na nie na telewizorze</string>
     <string name="setting_ask_needs_permission">Bez zgody na wyświetlanie na wierzchu nowe urządzenia są odrzucane, gdy aplikacja jest zamknięta</string>
     <string name="setting_devices">Urządzenia</string>
     <string name="setting_devices_detail">Urządzenia Apple, które się łączyły: zapomnij, zablokuj lub odblokuj</string>
