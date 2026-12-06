@@ -58,6 +58,15 @@ object DeviceRules {
         else -> Admission.ASK
     }
 
+    /**
+     * Whether the key a client proved when it connected ([publicKey], null
+     * when no PIN is required) belongs to [deviceId], the ID it claims.
+     * Without this check, a device that paired once (even a blocked one)
+     * could claim another device's ID and be treated as that device.
+     */
+    fun keyMatches(devices: List<KnownDevice>, deviceId: String, publicKey: String?): Boolean =
+        publicKey == null || devices.any { it.deviceId == deviceId && it.pairedKey == publicKey }
+
     /** Records that [deviceId] asked to connect; adds it, or refreshes its name, model and time. */
     fun seen(devices: List<KnownDevice>, deviceId: String, name: String, model: String, nowMs: Long): List<KnownDevice> {
         if (deviceId.isEmpty()) return devices
@@ -198,6 +207,8 @@ class KnownDevices(private val file: File) {
     fun find(deviceId: String): KnownDevice? = _devices.value.firstOrNull { it.deviceId == deviceId }
 
     fun isPaired(publicKey: String): Boolean = DeviceRules.isPaired(_devices.value, publicKey)
+
+    fun keyMatches(deviceId: String, publicKey: String?): Boolean = DeviceRules.keyMatches(_devices.value, deviceId, publicKey)
 
     fun seen(deviceId: String, name: String, model: String) =
         update { DeviceRules.seen(it, deviceId, name, model, System.currentTimeMillis()) }
