@@ -59,6 +59,19 @@ class NowPlayingTest {
     }
 
     @Test
+    fun `tags with digits are skipped, not fatal`() {
+        val data = mlit(item("aeS2", byteArrayOf(1)), item("minm", "Title"))
+        assertEquals("Title", Dmap.parseTrack(data)!!.title)
+    }
+
+    @Test
+    fun `a length near the largest Int is rejected without overflowing`() {
+        val huge = byteArrayOf(0x7F, 0xFF.toByte(), 0xFF.toByte(), 0xF8.toByte())
+        assertNull(Dmap.parseTrack("minm".toByteArray(Charsets.US_ASCII) + huge + ByteArray(8)))
+        assertNull(Dmap.parseTrack("mlit".toByteArray(Charsets.US_ASCII) + huge + ByteArray(8)))
+    }
+
+    @Test
     fun `garbage is rejected`() {
         assertNull(Dmap.parseTrack(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9)))
         assertNull(Dmap.parseTrack(ByteArray(3)))

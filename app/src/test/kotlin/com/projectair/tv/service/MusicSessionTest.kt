@@ -2,6 +2,8 @@ package com.projectair.tv.service
 
 import android.media.session.PlaybackState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MusicSessionTest {
@@ -33,5 +35,13 @@ class MusicSessionTest {
         val track = NowPlaying(title = "Song", artist = "Band", album = "Album", durationMs = 200_000, playing = true)
         assertEquals(MusicMetadata.of(track), MusicMetadata.of(track.copy(positionMs = 10_000, playing = false)))
         assertEquals(MusicMetadata("Other", "Band", "Album", 200_000), MusicMetadata.of(track.copy(title = "Other")))
+    }
+
+    @Test
+    fun `covers are decoded unless empty or absurdly thin`() {
+        assertTrue(sensibleCover(600, 600))
+        assertTrue(sensibleCover(1200, 300))
+        assertFalse(sensibleCover(500, 65_535))
+        assertFalse(sensibleCover(0, 600))
     }
 }

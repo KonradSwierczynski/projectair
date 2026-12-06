@@ -53,6 +53,7 @@ import com.projectair.tv.service.CoverArt
 import com.projectair.tv.service.RemoteControl
 import com.projectair.tv.service.NowPlaying
 import com.projectair.tv.service.ServerState
+import com.projectair.tv.service.sensibleCover
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -296,9 +297,9 @@ internal fun formatDuration(ms: Long): String {
 private fun decodeCover(bytes: ByteArray, tilePixels: Int): ImageBitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    if (!sensibleCover(bounds.outWidth, bounds.outHeight)) return null
     var sample = 1
-    while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= tilePixels) sample *= 2
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= tilePixels) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
 }
