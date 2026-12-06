@@ -264,6 +264,15 @@ Java_com_projectair_tv_core_NativeBridge_nativeResetConnections(JNIEnv *env, job
 }
 
 JNIEXPORT void JNICALL
+Java_com_projectair_tv_core_NativeBridge_nativeCancelPin(JNIEnv *env, jobject thiz, jlong handle)
+{
+    (void) env; (void) thiz;
+    server_t *server = from_handle(handle);
+    if (!server || !server->raop) return;
+    raop_cancel_pin(server->raop);
+}
+
+JNIEXPORT void JNICALL
 Java_com_projectair_tv_core_NativeBridge_nativeStop(JNIEnv *env, jobject thiz, jlong handle)
 {
     (void) env; (void) thiz;

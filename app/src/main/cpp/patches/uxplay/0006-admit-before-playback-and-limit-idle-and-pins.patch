@@ -1,0 +1,400 @@
+Let only an admitted client act on playback, and bound idle connections and pins.
+
+- Connections that never send a complete request were kept forever: twelve
+  of them filled the server, and one kept the app's session from ending.
+  A connection whose client has not been let in is now closed after 60 s
+  without a complete request. A select() interrupted by a signal no longer
+  ends the listener thread.
+- A client that had not been let in by the session SETUP could still set up
+  streams, change the volume, flush, record and tear down (stopping the
+  video of the client that was let in). Those now need the client to have
+  been let in on its connection; until then they get 470.
+- Active-Remote / DACP-ID were exported on the first request that carried
+  them, before pairing or admission, so any client could take over the
+  remote control. They are now held back until the client is let in.
+- A refused client got 200 OK and kept its connection; it now gets 403 and
+  the connection closes.
+- The session SETUP passes the key that pair-verify proved on the
+  connection to report_client_request, so the app can check that it
+  belongs to the device ID the client claims (a blocked device could
+  claim another one's ID).
+- pair-pin-start made a new pin and brought it to the front on every
+  request. While a pin on screen is still valid (2 minutes) it is kept
+  and not shown again. An unused or withdrawn pin counts as a wrong one,
+  so pins pushed onto the screen over and over soon have to wait.
+  raop_cancel_pin() withdraws the pin when the user hides it.
+- The pin is no longer written to the log, which ends up in saved reports.
+- A request whose X-Apple-Session-ID does not match its connection got a
+  NULL strcmp() in an assert (builds with assertions crashed); it now gets
+  400.
+
+diff --git a/lib/httpd.c b/lib/httpd.c
+index e678c36..f7feacb 100644
+--- a/lib/httpd.c
++++ b/lib/httpd.c
+@@ -32,6 +32,18 @@
+ /* longest wait for a client in one recv() or send() on its connection */
+ #define HTTPD_IO_TIMEOUT_SECONDS 2
+ 
++/* a connection whose client has not been let in is closed after this long without a
++ * complete request, so that silent connections cannot fill the table (ms) */
++#define HTTPD_IDLE_TIMEOUT_MS 60000ULL
++
++static uint64_t
++httpd_clock_ms(void)
++{
++    struct timespec ts;
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    return (uint64_t) ts.tv_sec * 1000ULL + (uint64_t) ts.tv_nsec / 1000000ULL;
++}
++
+ #ifndef MSG_NOSIGNAL
+ #define MSG_NOSIGNAL 0
+ #endif
+@@ -51,6 +63,10 @@ struct http_connection_s {
+     connection_type_t type;
+     http_request_t *request;
+     int pending_remove;
++    /* when the connection was accepted or last completed a request (httpd_clock_ms) */
++    uint64_t last_request_ms;
++    /* its client was let in (httpd_set_connection_admitted) */
++    int admitted;
+ };
+ typedef struct http_connection_s http_connection_t;
+ 
+@@ -107,6 +123,17 @@ httpd_set_connection_type (httpd_t *httpd, void *user_data, connection_type_t ty
+     return -1;
+ }
+   
++void
++httpd_set_connection_admitted (httpd_t *httpd, void *user_data) {
++    for (int i = 0; i < httpd->max_connections; i++) {
++        http_connection_t *connection = &httpd->connections[i];
++        if (connection->connected && connection->user_data == user_data) {
++            connection->admitted = 1;
++            return;
++        }
++    }
++}
++
+ int
+ httpd_count_connection_type (httpd_t *httpd, connection_type_t type) {
+     int count = 0;
+@@ -280,6 +307,8 @@ httpd_add_connection(httpd_t *httpd, int fd, unsigned char *local, int local_len
+     httpd->connections[i].connected = 1;
+     httpd->connections[i].user_data = user_data;
+     httpd->connections[i].pending_remove = 0;
++    httpd->connections[i].last_request_ms = httpd_clock_ms();
++    httpd->connections[i].admitted = 0;
+     httpd->connections[i].type = CONNECTION_TYPE_UNKNOWN;   //should not be necessary ...
+     return 0;
+ }
+@@ -435,11 +464,18 @@ httpd_thread(void *arg)
+                 }
+             }
+         }
++        uint64_t now_ms = httpd_clock_ms();
+         for (int i = 0; i < httpd->max_connections; i++) {
+             int socket_fd;
+             if (!httpd->connections[i].connected) {
+                 continue;
+             }
++            if (!httpd->connections[i].admitted && !httpd->connections[i].pending_remove &&
++                now_ms - httpd->connections[i].last_request_ms > HTTPD_IDLE_TIMEOUT_MS) {
++                logger_log(httpd->logger, LOGGER_INFO, "closing connection on socket %d: idle and not let in",
++                           httpd->connections[i].socket_fd);
++                httpd->connections[i].pending_remove = 1;
++            }
+             if (httpd->connections[i].pending_remove) {
+                 httpd_remove_connection(httpd, &httpd->connections[i], 0);
+                 continue;
+@@ -457,6 +493,10 @@ httpd_thread(void *arg)
+             continue;
+         } else if (nfds_set == -1) {
+             int sock_err = SOCKET_GET_ERROR();
++            if (sock_err == EINTR) {
++                /* a signal, not a failure */
++                continue;
++            }
+             logger_log(httpd->logger, LOGGER_ERR,
+                        "httpd error in select: %d %s", sock_err, SOCKET_ERROR_STRING(sock_err));
+             break;
+@@ -624,6 +664,7 @@ httpd_thread(void *arg)
+                 httpd->callbacks.conn_request(connection->user_data, connection->request, &response);
+                 http_request_destroy(connection->request);
+                 connection->request = NULL;
++                connection->last_request_ms = httpd_clock_ms();
+ 
+                 if (response) {
+                     const char *data;
+diff --git a/lib/httpd.h b/lib/httpd.h
+index fab46c2..aa4b3ff 100644
+--- a/lib/httpd.h
++++ b/lib/httpd.h
+@@ -43,6 +43,8 @@ void httpd_remove_other_connections(httpd_t *httpd, void *user_data);
+ void httpd_remove_connections_by_type(httpd_t *httpd, connection_type_t type);
+ 
+ int httpd_set_connection_type (httpd_t *http, void *user_data, connection_type_t type);
++/* The client of user_data has been let in: its connection is no longer closed when idle. */
++void httpd_set_connection_admitted (httpd_t *httpd, void *user_data);
+ int httpd_count_connection_type (httpd_t *http, connection_type_t type);
+ int httpd_get_connection_socket (httpd_t *httpd, void *user_data);
+ int httpd_get_connection_socket_by_type (httpd_t *httpd, connection_type_t type, int instance);
+diff --git a/lib/raop.c b/lib/raop.c
+index bdf76ce..3852205 100644
+--- a/lib/raop.c
++++ b/lib/raop.c
+@@ -83,6 +83,8 @@ struct raop_s {
+     unsigned int pin_failures;
+     uint64_t pin_last_failure_ms;
+     uint64_t pin_retry_after_ms;
++    /* when the pending pin was shown (monotonic ms) */
++    uint64_t pin_shown_ms;
+   
+      /* public key as string */
+     char pk_str[2*ED25519_KEY_SIZE + 1];
+@@ -132,6 +134,14 @@ struct raop_conn_s {
+     bool key_registered;
+     /* pair-verify finished, and in pin mode with pin_paired or key_registered */
+     bool verified;
++    /* the client's key in the current pair-verify handshake (base64); it counts once verified */
++    char *verify_pk_str;
++    /* the session SETUP let this client in: only then may it set up streams, change the
++     * volume, control playback or offer itself as the remote control */
++    bool admitted;
++    /* Active-Remote and DACP-ID sent before the client was let in, exported once it is */
++    char *pending_active_remote;
++    char *pending_dacp_id;
+ };
+ typedef struct raop_conn_s raop_conn_t;
+ 
+@@ -368,10 +378,16 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
+     if (!conn->have_active_remote) {
+         const char *active_remote = http_request_get_header(request, "Active-Remote");
+         if (active_remote) {
+-            conn->have_active_remote = true;
+-            if (raop->callbacks.export_dacp) {
+-                const char *dacp_id = http_request_get_header(request, "DACP-ID");
+-                raop->callbacks.export_dacp(raop->callbacks.cls, active_remote, dacp_id);
++            const char *dacp_id = http_request_get_header(request, "DACP-ID");
++            if (conn->admitted) {
++                conn->have_active_remote = true;
++                if (raop->callbacks.export_dacp) {
++                    raop->callbacks.export_dacp(raop->callbacks.cls, active_remote, dacp_id);
++                }
++            } else if (!conn->pending_active_remote) {
++                /* a client that has not been let in must not take over the remote control */
++                conn->pending_active_remote = strdup(active_remote);
++                conn->pending_dacp_id = dacp_id ? strdup(dacp_id) : NULL;
+             }
+         }
+     }
+@@ -423,8 +439,11 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
+         free(header_str);
+     }
+     
+-    if (client_session_id) {
+-        assert(!strcmp(client_session_id, conn->client_session_id));
++    if (client_session_id && (!conn->client_session_id || strcmp(client_session_id, conn->client_session_id))) {
++        logger_log(raop->logger, LOGGER_WARNING, "refusing %s %s: X-Apple-Session-ID does not match the connection",
++                   method, url);
++        http_response_init(*response, protocol, 400, "Bad Request");
++        goto finish;
+     }
+ 
+     logger_log(raop->logger, LOGGER_DEBUG, "Handling request %s with URL %s", method, url);
+@@ -507,6 +526,10 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
+         /* pin mode: only discovery and pairing until this connection has paired */
+         logger_log(raop->logger, LOGGER_WARNING, "refusing %s %s: the client has not paired", method, url);
+         http_response_init(*response, protocol, 470, "Connection Authorization Required");
++    } else if (handler != NULL && !conn->admitted && raop_handler_needs_admission(handler)) {
++        /* playback requests only from the client that the session SETUP let in */
++        logger_log(raop->logger, LOGGER_WARNING, "refusing %s %s: the client has not been let in", method, url);
++        http_response_init(*response, protocol, 470, "Connection Authorization Required");
+     } else if (handler != NULL) {
+         handler(conn, request, *response, &response_data, &response_datalen);
+     } else {
+@@ -608,6 +631,9 @@ conn_destroy(void *ptr) {
+     if (conn->client_session_id) {
+         free(conn->client_session_id);
+     }
++    free(conn->verify_pk_str);
++    free(conn->pending_active_remote);
++    free(conn->pending_dacp_id);
+ 
+     free(conn);
+ }
+@@ -725,6 +751,17 @@ raop_init2(raop_t *raop, int nohold, const char *device_id, const char *keyfile)
+     return 0;
+ }
+ 
++void
++raop_cancel_pin(raop_t *raop) {
++    if (raop->pin_pending) {
++        /* an abandoned pin counts as a wrong one, so that pins pushed onto the screen
++         * over and over soon have to wait */
++        raop->pin_pending = false;
++        pin_count_failure(raop);
++        logger_log(raop->logger, LOGGER_INFO, "the pin on screen was withdrawn");
++    }
++}
++
+ void
+ raop_destroy(raop_t *raop) {
+     if (raop) {
+diff --git a/lib/raop.h b/lib/raop.h
+index d654d0f..0072db2 100644
+--- a/lib/raop.h
++++ b/lib/raop.h
+@@ -96,7 +96,8 @@ struct raop_callbacks_s {
+     void  (*audio_get_format)(void *cls, unsigned char *ct, unsigned short *spf, bool *usingScreen, bool *isMedia, uint64_t *audioFormat);
+     void  (*video_report_size)(void *cls, float *width_source, float *height_source, float *width, float *height);
+     void  (*mirror_video_running)(void *cls, bool is_running);
+-    void  (*report_client_request) (void *cls, char *deviceid, char *model, char *name, bool *admit);
++    /* pk_str: the key the client proved in pair-verify on this connection (base64), NULL without one */
++    void  (*report_client_request) (void *cls, char *deviceid, char *model, char *name, const char *pk_str, bool *admit);
+     void  (*display_pin) (void *cls, char * pin);
+     void  (*register_client) (void *cls, const char *device_id, const char *pk_str, const char *name);
+     bool  (*check_register) (void *cls, const char *pk_str);
+@@ -137,6 +138,8 @@ RAOP_API int raop_start_httpd(raop_t *raop, unsigned short *port);
+ RAOP_API int raop_is_running(raop_t *raop);
+ RAOP_API void raop_stop_httpd(raop_t *raop);
+ RAOP_API void raop_set_dnssd(raop_t *raop, dnssd_t *dnssd);
++/* Forgets the pin on screen (the user hid it, or nobody entered it in time). */
++RAOP_API void raop_cancel_pin(raop_t *raop);
+ RAOP_API void raop_destroy(raop_t *raop);
+ RAOP_API void raop_remove_known_connections(raop_t * raop);
+ RAOP_API void raop_remove_hls_connections(raop_t * raop);
+diff --git a/lib/raop_handlers.h b/lib/raop_handlers.h
+index 3c6b0df..91c5215 100644
+--- a/lib/raop_handlers.h
++++ b/lib/raop_handlers.h
+@@ -40,6 +40,9 @@ typedef void (*raop_handler_t)(raop_conn_t *, http_request_t *,
+ /* a run of wrong pins is forgotten after this long without one (ms) */
+ #define PIN_FAILURE_MEMORY_MS 3600000ULL
+ 
++/* a pin on screen stays valid this long; the app hides it then too (ms) */
++#define PIN_LIFETIME_MS 120000ULL
++
+ static uint64_t
+ pin_clock_ms(void)
+ {
+@@ -308,9 +311,20 @@ raop_handler_pairpinstart(raop_conn_t *conn,
+         http_response_init(response, "RTSP/1.0", 470, "Client Authentication Failure");
+         return;
+     }
++    if (raop->pin_pending && raop->pin <= 9999) {
++        if (pin_clock_ms() - raop->pin_shown_ms < PIN_LIFETIME_MS) {
++            /* The pin on screen still holds: asking again neither changes it nor brings
++             * it to the front again, so requests alone cannot keep taking over the TV. */
++            logger_log(raop->logger, LOGGER_INFO, "pair-pin-start: the pin on screen still holds");
++            return;
++        }
++        /* nobody used the last one: it counts as a wrong pin */
++        raop->pin_pending = false;
++        pin_count_failure(raop);
++    }
+     unsigned int wait = pin_wait_seconds(raop);
+     if (wait) {
+-        logger_log(raop->logger, LOGGER_WARNING, "refusing pair-pin-start: too many wrong pins, next pin in %u s", wait);
++        logger_log(raop->logger, LOGGER_WARNING, "refusing pair-pin-start: too many wrong or unused pins, next pin in %u s", wait);
+         http_response_init(response, "RTSP/1.0", 470, "Client Authentication Failure");
+         return;
+     }
+@@ -327,6 +341,7 @@ raop_handler_pairpinstart(raop_conn_t *conn,
+             raop->pin = (unsigned short) pin_4 % 10000;
+             /* the next pair-setup-pin may use it, once */
+             raop->pin_pending = true;
++            raop->pin_shown_ms = pin_clock_ms();
+         }
+     }
+     char pin[6] = { '\0' };
+@@ -334,7 +349,8 @@ raop_handler_pairpinstart(raop_conn_t *conn,
+     if (raop->callbacks.display_pin) {
+          raop->callbacks.display_pin(raop->callbacks.cls, pin);
+     }
+-    logger_log(raop->logger, LOGGER_INFO, "*** CLIENT MUST NOW ENTER PIN = \"%s\" AS AIRPLAY PASSWORD", pin);
++    /* not the pin itself: logs end up in saved reports */
++    logger_log(raop->logger, LOGGER_INFO, "*** the client must now enter the pin shown on screen");
+ }
+ 
+ static void
+@@ -605,6 +621,9 @@ raop_handler_pairverify(raop_conn_t *conn,
+         /* a new handshake: whatever an earlier one proved no longer counts */
+         conn->key_registered = false;
+         conn->verified = false;
++        free(conn->verify_pk_str);
++        conn->verify_pk_str = NULL;
++        ed25519_pk_to_base64(data + 4 + X25519_KEY_SIZE, &conn->verify_pk_str);
+         if (register_check) {
+             bool registered_client = true;
+             if (raop->callbacks.check_register) {
+@@ -896,7 +915,9 @@ raop_handler_setup(raop_conn_t *conn,
+             free (client_pk);
+         }
+         if (raop->callbacks.report_client_request) {
+-            raop->callbacks.report_client_request(raop->callbacks.cls, deviceID, model, name, &admit_client);
++            /* the key that pair-verify proved, so the decision can check that it belongs to deviceID */
++            const char *verified_pk = conn->verified ? conn->verify_pk_str : NULL;
++            raop->callbacks.report_client_request(raop->callbacks.cls, deviceID, model, name, verified_pk, &admit_client);
+         }
+         plist_mem_free(deviceID);
+         deviceID = NULL;
+@@ -905,11 +926,25 @@ raop_handler_setup(raop_conn_t *conn,
+         plist_mem_free(name);
+         name = NULL;
+         if (admit_client == false) {
+-            /* client is not authorized to connect */
++            /* client is not authorized to connect: say so, and close its connection */
+             plist_free(res_root_node);
+             plist_free(req_root_node);
++            http_response_init(response, "RTSP/1.0", 403, "Forbidden");
++            http_response_set_disconnect(response, 1);
+             return;
+         }
++        conn->admitted = true;
++        httpd_set_connection_admitted(raop->httpd, conn);
++        if (conn->pending_active_remote && !conn->have_active_remote) {
++            conn->have_active_remote = true;
++            if (raop->callbacks.export_dacp) {
++                raop->callbacks.export_dacp(raop->callbacks.cls, conn->pending_active_remote, conn->pending_dacp_id);
++            }
++        }
++        free(conn->pending_active_remote);
++        free(conn->pending_dacp_id);
++        conn->pending_active_remote = NULL;
++        conn->pending_dacp_id = NULL;
+         /* nohold: the new client has been let in, so it replaces the one connected before */
+         if (httpd_nohold(raop->httpd) && httpd_count_connection_type(raop->httpd, CONNECTION_TYPE_RAOP) > 1) {
+             logger_log(raop->logger, LOGGER_INFO, "*****\"nohold\" feature: switch to the new client");
+@@ -1077,6 +1112,13 @@ raop_handler_setup(raop_conn_t *conn,
+ 
+     // Process stream setup requests
+     plist_t req_streams_node = plist_dict_get_item(req_root_node, "streams");
++    if (PLIST_IS_ARRAY(req_streams_node) && !conn->admitted) {
++        logger_log(raop->logger, LOGGER_WARNING, "refusing stream SETUP: the client has not been let in");
++        plist_free(res_root_node);
++        plist_free(req_root_node);
++        http_response_init(response, "RTSP/1.0", 470, "Connection Authorization Required");
++        return;
++    }
+     if (PLIST_IS_ARRAY(req_streams_node)) {
+         plist_t res_streams_node = plist_new_array();
+ 
+@@ -1462,6 +1504,16 @@ raop_handler_teardown(raop_conn_t *conn,
+ }
+ 
+ /* Pin mode: the requests a connection may make before it has paired. */
++/* Requests that act on playback: only from a client that the session SETUP let in. */
++static bool
++raop_handler_needs_admission(raop_handler_t handler)
++{
++    return handler == &raop_handler_set_parameter ||
++           handler == &raop_handler_record ||
++           handler == &raop_handler_flush ||
++           handler == &raop_handler_teardown;
++}
++
+ static bool
+ raop_handler_allowed_unpaired(raop_handler_t handler)
+ {

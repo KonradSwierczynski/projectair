@@ -47,6 +47,19 @@ class KnownDevicesTest {
     }
 
     @Test
+    fun `a proven key must belong to the device ID claimed`() {
+        val blocked = phone.copy(trust = Trust.BLOCKED, pairedKey = "blocked-key")
+        val tv = KnownDevice("CC:DD", "Living room iPad", "iPad13,1", trust = Trust.TRUSTED, pairedKey = "ipad-key")
+        val list = listOf(blocked, tv)
+        assertTrue(DeviceRules.keyMatches(list, "CC:DD", "ipad-key"))
+        // the blocked phone claiming the iPad's ID
+        assertFalse(DeviceRules.keyMatches(list, "CC:DD", "blocked-key"))
+        assertFalse(DeviceRules.keyMatches(list, "EE:FF", "unknown-key"))
+        // no PIN required: no key to check
+        assertTrue(DeviceRules.keyMatches(list, "EE:FF", null))
+    }
+
+    @Test
     fun `a key moves to the device that paired with it last`() {
         val other = KnownDevice("CC:DD", "Mac", "Mac14,2", pairedKey = "key")
         val list = DeviceRules.paired(listOf(other), "AA:BB", "key", "iPhone", 300)

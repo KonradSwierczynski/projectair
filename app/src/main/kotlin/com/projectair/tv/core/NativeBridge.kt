@@ -48,6 +48,9 @@ object NativeBridge {
     /** Drops all client connections and reopens the listener. Returns the port, or -1. */
     external fun nativeResetConnections(handle: Long): Int
 
+    /** Withdraws the PIN on screen, so the sender cannot use it any more. */
+    external fun nativeCancelPin(handle: Long)
+
     external fun nativeStop(handle: Long)
 
     external fun nativeDestroy(handle: Long)

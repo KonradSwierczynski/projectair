@@ -22,8 +22,12 @@ interface AirPlayEvents {
     /** Heartbeat from the connected client, roughly every two seconds. */
     fun onConnectionFeedback()
 
-    /** A client asks to start a session. Return false to refuse it. */
-    fun onClientRequest(deviceId: String, model: String, name: String): Boolean
+    /**
+     * A client asks to start a session. Return false to refuse it.
+     * [publicKey] (base64) is the key it proved when it connected, null
+     * when no PIN is required.
+     */
+    fun onClientRequest(deviceId: String, model: String, name: String, publicKey: String?): Boolean
 
     /** The client must enter this PIN (only when PIN pairing is enabled). */
     fun onDisplayPin(pin: String)

@@ -384,12 +384,16 @@ class ServerController(
 
     override fun onConnectionFeedback() = Unit
 
-    override fun onClientRequest(deviceId: String, model: String, name: String): Boolean {
+    override fun onClientRequest(deviceId: String, model: String, name: String, publicKey: String?): Boolean {
         EventLog.i("session request from \"$name\" ($model, $deviceId)")
         // In PIN mode UxPlay lets no device this far that has not paired; one
         // that has just entered the PIN was reported (onRegisterClient) first.
         knownDevices.seen(deviceId, name, model)
         _state.update { it.copy(pin = null) }
+        if (!knownDevices.keyMatches(deviceId, publicKey)) {
+            EventLog.w("refusing \"$name\": it did not pair as this device")
+            return false
+        }
         val admitted = when (DeviceRules.admission(knownDevices.find(deviceId), askBeforeConnecting)) {
             Admission.ADMIT -> true
             Admission.REFUSE -> {
@@ -528,16 +532,27 @@ class ServerController(
         }, PIN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     }
 
-    /** The user hid the PIN: it is no longer offered. */
+    /** The user hid the PIN: it is withdrawn. */
     fun hidePin() {
         val prompt = _state.value.pin ?: return
         EventLog.i("the PIN was hidden")
         clearPin(prompt)
     }
 
-    /** Hides [prompt] if it is still the one showing. */
+    /** Hides [prompt] if it is still the one showing, and withdraws it natively. */
     private fun clearPin(prompt: PinPrompt) {
-        _state.update { if (it.pin === prompt) it.copy(pin = null) else it }
+        var cleared = false
+        _state.update {
+            if (it.pin === prompt) {
+                cleared = true
+                it.copy(pin = null)
+            } else {
+                it
+            }
+        }
+        if (cleared) {
+            executor.execute { if (handle != 0L) NativeBridge.nativeCancelPin(handle) }
+        }
     }
 
     override fun onRegisterClient(deviceId: String, publicKey: String, name: String) {

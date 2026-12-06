@@ -219,7 +219,7 @@ raop_callbacks_init(callback_ctx_t *ctx, JNIEnv *env, jobject events)
     METHOD(on_connection_destroy, "onConnectionDestroy", "()V")
     METHOD(on_connection_reset, "onConnectionReset", "(I)V")
     METHOD(on_connection_feedback, "onConnectionFeedback", "()V")
-    METHOD(on_client_request, "onClientRequest", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z")
+    METHOD(on_client_request, "onClientRequest", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z")
     METHOD(on_display_pin, "onDisplayPin", "(Ljava/lang/String;)V")
     METHOD(on_register_client, "onRegisterClient", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V")
     METHOD(on_check_register, "onCheckRegister", "(Ljava/lang/String;)Z")
@@ -321,7 +321,7 @@ cb_conn_feedback(void *cls)
 }
 
 static void
-cb_report_client_request(void *cls, char *deviceid, char *model, char *name, bool *admit)
+cb_report_client_request(void *cls, char *deviceid, char *model, char *name, const char *pk_str, bool *admit)
 {
     callback_ctx_t *ctx = (callback_ctx_t *) cls;
     /* whatever goes wrong here refuses the client */
@@ -333,9 +333,11 @@ cb_report_client_request(void *cls, char *deviceid, char *model, char *name, boo
     jstring jdevice = new_client_string(env, deviceid);
     jstring jmodel = new_client_string(env, model);
     jstring jname = new_client_string(env, name);
+    /* base64, so plain ASCII; null when no pin is required */
+    jstring jpk = pk_str ? new_string(env, pk_str) : NULL;
     jboolean result = JNI_FALSE;
-    if (jdevice && jmodel && jname) {
-        result = (*env)->CallBooleanMethod(env, ctx->events, ctx->on_client_request, jdevice, jmodel, jname);
+    if (jdevice && jmodel && jname && (jpk || !pk_str)) {
+        result = (*env)->CallBooleanMethod(env, ctx->events, ctx->on_client_request, jdevice, jmodel, jname, jpk);
         if ((*env)->ExceptionCheck(env)) {
             clear_exception(env);
             result = JNI_FALSE;
@@ -344,6 +346,7 @@ cb_report_client_request(void *cls, char *deviceid, char *model, char *name, boo
     if (jdevice) (*env)->DeleteLocalRef(env, jdevice);
     if (jmodel) (*env)->DeleteLocalRef(env, jmodel);
     if (jname) (*env)->DeleteLocalRef(env, jname);
+    if (jpk) (*env)->DeleteLocalRef(env, jpk);
     *admit = (result == JNI_TRUE);
 }
 
