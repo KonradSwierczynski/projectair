@@ -32,6 +32,8 @@ import kotlinx.coroutines.launch
  */
 class AirPlayService : LifecycleService() {
 
+    private val musicSession by lazy { MusicSession(this) { command -> app.controller.sendRemote(command) } }
+
     override fun onCreate() {
         super.onCreate()
         lifecycleScope.launch {
@@ -61,6 +63,13 @@ class AirPlayService : LifecycleService() {
                         bringAppToFront("mirroring started")
                     }
                 }
+        }
+        // music gets the system's media session: the Now Playing card and media keys
+        lifecycleScope.launch {
+            app.controller.state
+                .map { if (it.phase == Phase.MUSIC) it.nowPlaying else null }
+                .distinctUntilChanged()
+                .collect { playing -> musicSession.update(playing) }
         }
         // A PIN or a question must be seen to be of any use, whatever "open
         // when mirroring starts" says.
@@ -102,6 +111,7 @@ class AirPlayService : LifecycleService() {
     }
 
     override fun onDestroy() {
+        musicSession.release()
         app.controller.stop()
         super.onDestroy()
     }

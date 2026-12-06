@@ -131,6 +131,9 @@ Release APKs are signed with a key kept outside the repository.
    ```
 
 4. Tag the commit `v<version>` and attach the APK to a GitHub release.
+5. For Google Play, build the app bundle with `./gradlew bundleRelease` and upload
+   `app/build/outputs/bundle/release/ProjectAIR-<version>-release.aab`. See
+   [docs/GOOGLE_PLAY.md](docs/GOOGLE_PLAY.md).
 
 Without `keystore.properties` the build still works, but the release APK is unsigned and cannot
 be installed. With it, debug builds are signed with the same key, so they install over a
