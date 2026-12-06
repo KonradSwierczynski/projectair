@@ -16,7 +16,8 @@
     <!-- lets the service bring the mirroring screen to the front from the background -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- a TV app: Google Play offers it to Android TV and Google TV devices only -->
+    <uses-feature android:name="android.software.leanback" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
