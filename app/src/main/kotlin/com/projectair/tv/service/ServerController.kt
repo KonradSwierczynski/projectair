@@ -158,11 +158,18 @@ class ServerController(
             if (handle != 0L && sessionActive()) {
                 EventLog.i("disconnecting the client")
                 cancelApproval()
-                NativeBridge.nativeResetConnections(handle)
+                // Before the reset: it starts the listener again, and a new
+                // connection must not be counted away.
                 openConnections.set(0)
+                NativeBridge.nativeResetConnections(handle)
                 endSession()
             }
         }
+    }
+
+    /** Ends the session if [deviceId] is the device connected now (it was just blocked or forgotten). */
+    fun disconnectDevice(deviceId: String) {
+        if (_state.value.client?.deviceId == deviceId) disconnectClient()
     }
 
     private fun sessionActive(): Boolean = inSession(_state.value.phase)
@@ -350,6 +357,7 @@ class ServerController(
     }
 
     override fun onConnectionDestroy() {
+        // Below zero only for connections closed by a reset, which zeroed the count first.
         if (openConnections.decrementAndGet() <= 0) {
             openConnections.set(0)
             endSession()
@@ -364,11 +372,11 @@ class ServerController(
         EventLog.w("connection reset (reason $reason)")
         // must not run on the calling thread: the reset joins UxPlay's threads
         executor.execute {
+            openConnections.set(0)
             if (handle != 0L) {
                 cancelApproval()
                 NativeBridge.nativeResetConnections(handle)
             }
-            openConnections.set(0)
             endSession()
             _state.update { it.copy(pin = null) }
         }
@@ -400,7 +408,7 @@ class ServerController(
             // one starts afresh.
             val sameDevice = it.client?.deviceId == deviceId
             val phase = when {
-                it.phase == Phase.MIRRORING -> Phase.MIRRORING
+                it.phase == Phase.MIRRORING && sameDevice -> Phase.MIRRORING
                 it.phase == Phase.MUSIC && sameDevice -> Phase.MUSIC
                 else -> Phase.CONNECTED
             }
@@ -505,8 +513,8 @@ class ServerController(
             executor.execute {
                 if (handle != 0L && !sessionActive()) {
                     cancelApproval()
-                    NativeBridge.nativeResetConnections(handle)
                     openConnections.set(0)
+                    NativeBridge.nativeResetConnections(handle)
                 }
             }
             return
@@ -518,6 +526,13 @@ class ServerController(
             if (_state.value.pin === prompt) EventLog.i("nobody entered the PIN in time, hiding it")
             clearPin(prompt)
         }, PIN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+    }
+
+    /** The user hid the PIN: it is no longer offered. */
+    fun hidePin() {
+        val prompt = _state.value.pin ?: return
+        EventLog.i("the PIN was hidden")
+        clearPin(prompt)
     }
 
     /** Hides [prompt] if it is still the one showing. */

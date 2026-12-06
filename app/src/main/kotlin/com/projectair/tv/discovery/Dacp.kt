@@ -8,6 +8,7 @@ import java.net.Socket
 /** What the projector's remote can ask the sender to do. */
 enum class RemoteCommand(val path: String) {
     PLAY_PAUSE("playpause"),
+    PAUSE("pause"),
     NEXT("nextitem"),
     PREVIOUS("previtem"),
 }

@@ -45,6 +45,10 @@ class VideoDecoder(
     @Volatile
     private var running = false
 
+    /** When the decoder thread last died of an error (System.nanoTime), or 0. */
+    @Volatile
+    private var failedAtNanos = 0L
+
     /** Packets waiting out the lip-sync delay. Only the delay is set from other threads. */
     private val delayLine = DelayLine<Packet>()
 
@@ -81,7 +85,16 @@ class VideoDecoder(
 
     /** Queues one buffer of Annex-B NAL units. Starts the decoder thread on first use. */
     fun submit(data: ByteArray, ntpTimeNs: Long) {
-        if (!running) start()
+        if (!running) {
+            // After a failure, wait a moment before starting again, so a
+            // decoder that keeps failing does not restart for every packet.
+            val failedAt = failedAtNanos
+            if (failedAt != 0L && System.nanoTime() - failedAt < RESTART_BACKOFF_NANOS) {
+                packetsDropped.incrementAndGet()
+                return
+            }
+            start()
+        }
         // the delay counts from arrival, not from when the decoder thread gets to it
         val packet = Packet(data, ntpTimeNs / 1000, System.nanoTime())
         // A dropped packet corrupts the picture until the next keyframe, so
@@ -119,7 +132,10 @@ class VideoDecoder(
         running = true
         framesRendered.set(0)
         packetsDropped.set(0)
-        thread = Thread(::decodeLoop, "video-decoder").also { it.start() }
+        thread = Thread(::decodeLoop, "video-decoder").also {
+            thread = it
+            it.start()
+        }
     }
 
     /** Stops decoding and releases the decoder. A later [submit] starts it again. */
@@ -177,6 +193,12 @@ class VideoDecoder(
             }
         } catch (e: RuntimeException) {
             EventLog.e("video decoder stopped unexpectedly", e)
+            // Let the next packet start a new thread, rather than queueing
+            // behind one that is gone.
+            if (thread === Thread.currentThread()) {
+                failedAtNanos = System.nanoTime()
+                running = false
+            }
         } finally {
             delayLine.clear()
             synchronized(codecLock) { releaseCodecLocked() }
@@ -241,24 +263,26 @@ class VideoDecoder(
     private fun feed(activeCodec: MediaCodec, packet: Packet): Boolean {
         var attempts = 0
         while (running && attempts < MAX_FEED_ATTEMPTS) {
-            val index = try {
-                activeCodec.dequeueInputBuffer(INPUT_TIMEOUT_US)
+            // A failing decoder (CodecException is an IllegalStateException)
+            // is dropped; the next keyframe starts a new one.
+            try {
+                val index = activeCodec.dequeueInputBuffer(INPUT_TIMEOUT_US)
+                if (index >= 0) {
+                    val buffer = activeCodec.getInputBuffer(index)
+                    if (buffer == null || buffer.capacity() < packet.data.size) {
+                        EventLog.w("video packet of ${packet.data.size} bytes does not fit the decoder input")
+                        activeCodec.queueInputBuffer(index, 0, 0, packet.ptsUs, 0)
+                        return false
+                    }
+                    buffer.clear()
+                    buffer.put(packet.data)
+                    activeCodec.queueInputBuffer(index, 0, packet.data.size, packet.ptsUs, 0)
+                    return true
+                }
             } catch (e: IllegalStateException) {
-                EventLog.e("video decoder failed while waiting for input", e)
+                EventLog.e("video decoder failed while taking input", e)
                 releaseCodecLocked()
                 return false
-            }
-            if (index >= 0) {
-                val buffer = activeCodec.getInputBuffer(index)
-                if (buffer == null || buffer.capacity() < packet.data.size) {
-                    EventLog.w("video packet of ${packet.data.size} bytes does not fit the decoder input")
-                    activeCodec.queueInputBuffer(index, 0, 0, packet.ptsUs, 0)
-                    return false
-                }
-                buffer.clear()
-                buffer.put(packet.data)
-                activeCodec.queueInputBuffer(index, 0, packet.data.size, packet.ptsUs, 0)
-                return true
             }
             // The decoder is busy: make room by taking finished frames out.
             drainOutputLocked()
@@ -276,8 +300,9 @@ class VideoDecoder(
                 val index = activeCodec.dequeueOutputBuffer(bufferInfo, 0)
                 when {
                     index >= 0 -> {
-                        // render as soon as it is decoded: lowest latency
-                        activeCodec.releaseOutputBuffer(index, true)
+                        // Render as soon as it is decoded: lowest latency. With
+                        // no screen, decode without rendering into the placeholder.
+                        activeCodec.releaseOutputBuffer(index, screenSurface != null)
                         framesRendered.incrementAndGet()
                     }
                     index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> reportSize(activeCodec.outputFormat)
@@ -339,6 +364,7 @@ class VideoDecoder(
         const val OFFER_TIMEOUT_MS = 100L
         const val POLL_TIMEOUT_NANOS = 10_000_000L
         const val STOP_TIMEOUT_MS = 1000L
+        const val RESTART_BACKOFF_NANOS = 1_000_000_000L
         const val INPUT_TIMEOUT_US = 10_000L
         const val MAX_FEED_ATTEMPTS = 50
         const val MAX_INPUT_SIZE = 2 * 1024 * 1024

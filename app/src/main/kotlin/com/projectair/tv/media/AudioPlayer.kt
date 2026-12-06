@@ -82,6 +82,10 @@ class AudioPlayer {
     @Volatile
     private var track: AudioTrack? = null
 
+    /** When a player thread last died of an error (System.nanoTime), or 0. */
+    @Volatile
+    private var failedAtNanos = 0L
+
     private var warnedUnsupported = false
 
     val framesPlayed = AtomicLong()
@@ -113,7 +117,16 @@ class AudioPlayer {
         val wanted = announced?.takeIf { it.ct == ct }
             ?: Format(ct, AirPlayAudio.defaultSamplesPerFrame(ct), AirPlayAudio.isMusic(ct))
         val current = playing
-        if (current != wanted) restart(wanted)
+        if (current != wanted) {
+            // After a failure, wait a moment before starting again, so a
+            // decoder that keeps failing does not restart for every frame.
+            val failedAt = failedAtNanos
+            if (current == null && failedAt != 0L && System.nanoTime() - failedAt < RESTART_BACKOFF_NANOS) {
+                framesDropped.incrementAndGet()
+                return
+            }
+            restart(wanted)
+        }
         // Only a safety net (mirroring: a player thread that stopped taking
         // frames; music: a backlog far beyond any network jitter).
         val limit = wanted.maxInboxFrames
@@ -167,6 +180,15 @@ class AudioPlayer {
     private fun stopLocked() {
         playing = null
         session++
+        // Interrupting does not end a blocking AudioTrack.write(); pausing does.
+        try {
+            track?.run {
+                pause()
+                flush()
+            }
+        } catch (e: IllegalStateException) {
+            // already released by its thread
+        }
         thread?.let {
             it.interrupt()
             try {
@@ -247,9 +269,10 @@ class AudioPlayer {
             }
         } catch (e: Exception) {
             EventLog.e("audio player stopped unexpectedly", e)
+            failed(mine)
         } finally {
             delayLine.clear()
-            track = null
+            if (track === output) track = null
             release(output)
             release(codec)
         }
@@ -359,11 +382,19 @@ class AudioPlayer {
             }
         } catch (e: Exception) {
             EventLog.e("audio player stopped unexpectedly", e)
+            failed(mine)
         } finally {
-            track = null
+            if (track === output) track = null
             release(output)
             decoder?.close()
         }
+    }
+
+    /** Lets the next frame start a new thread in place of the one [mine] that died. */
+    private fun failed(mine: Int) {
+        if (session != mine) return
+        failedAtNanos = System.nanoTime()
+        playing = null
     }
 
     private fun playedAll(output: AudioTrack, written: Long): Boolean =
@@ -549,6 +580,7 @@ class AudioPlayer {
         const val MAX_INBOX_FRAMES = 300
         const val INPUT_TIMEOUT_US = 10_000L
         const val STOP_TIMEOUT_MS = 1000L
+        const val RESTART_BACKOFF_NANOS = 1_000_000_000L
 
         /** Music: sound collected before the track starts, and again after it ran dry. */
         const val MUSIC_PREBUFFER_MS = 400

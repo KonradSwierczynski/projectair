@@ -19,9 +19,9 @@ import com.projectair.tv.app
 import com.projectair.tv.data.LipSync
 import com.projectair.tv.data.PictureFit
 import com.projectair.tv.data.SettingsStore
+import com.projectair.tv.data.Trust
 import com.projectair.tv.service.AirPlayService
 import com.projectair.tv.service.Phase
-import com.projectair.tv.service.PinPrompt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -67,9 +67,9 @@ class MainActivity : ComponentActivity() {
                         if (phase == Phase.MIRRORING) mirroredSinceOpened = true
                         if (prompting || phase == Phase.MIRRORING) return@collectLatest
                         // A device that has just paired or been let in usually
-                        // starts mirroring a moment later; stepping back in
-                        // between would flicker.
-                        if (phase == Phase.CONNECTED && !mirroredSinceOpened) delay(SETTLE_MS)
+                        // starts mirroring a moment later (it may not even have
+                        // connected yet); stepping back in between would flicker.
+                        if (!mirroredSinceOpened) delay(SETTLE_MS)
                         autoOpened = false
                         mirroredSinceOpened = false
                         moveTaskToBack(true)
@@ -139,8 +139,14 @@ class MainActivity : ComponentActivity() {
 
                     screen == Screen.DEVICES -> DevicesScreen(
                         knownDevices = app.knownDevices,
-                        onSetTrust = { id, trust -> app.knownDevices.setTrust(id, trust) },
-                        onForget = { id -> app.knownDevices.forget(id) },
+                        onSetTrust = { id, trust ->
+                            app.knownDevices.setTrust(id, trust)
+                            if (trust == Trust.BLOCKED) app.controller.disconnectDevice(id)
+                        },
+                        onForget = { id ->
+                            app.knownDevices.forget(id)
+                            app.controller.disconnectDevice(id)
+                        },
                         onBack = { screen = Screen.SETTINGS },
                     )
 
@@ -180,10 +186,8 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // on top of whichever screen is showing
-                var hiddenPin by remember { mutableStateOf<PinPrompt?>(null) }
-                val pin = state.pin
-                if (pin != null && pin != hiddenPin) {
-                    PinDialog(prompt = pin, onHide = { hiddenPin = pin })
+                state.pin?.let { pin ->
+                    PinDialog(prompt = pin, onHide = { app.controller.hidePin() })
                 }
                 state.approval?.let { request ->
                     ApprovalDialog(request = request, onAnswer = { answer -> app.controller.answerApproval(request.id, answer) })

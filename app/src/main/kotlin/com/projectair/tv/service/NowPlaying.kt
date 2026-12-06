@@ -62,7 +62,7 @@ data class TrackMetadata(
 
 /**
  * Parses the DMAP metadata AirPlay sends for a track: a `mlit` (listing
- * item) container of tagged items, each a 4-letter tag, a 4-byte big-endian
+ * item) container of tagged items, each a 4-character tag, a 4-byte big-endian
  * length and the value. Only what the Now Playing screen shows is read.
  */
 object Dmap {
@@ -73,7 +73,7 @@ object Dmap {
         // UxPlay's uxplay.cpp expects one mlit around the items; accept bare items too
         if (tag(data, 0) == "mlit") {
             val length = length(data, 0)
-            if (length < 0 || HEADER + length > data.size) return null
+            if (length < 0 || length > data.size - HEADER) return null
             start = HEADER
             end = HEADER + length
         }
@@ -87,7 +87,7 @@ object Dmap {
             val tag = tag(data, offset) ?: return null
             val length = length(data, offset)
             val valueStart = offset + HEADER
-            if (length < 0 || valueStart + length > end) return null
+            if (length < 0 || length > end - valueStart) return null
             when (tag) {
                 "minm" -> title = text(data, valueStart, length)
                 "asar" -> artist = text(data, valueStart, length)
@@ -103,10 +103,10 @@ object Dmap {
 
     private const val HEADER = 8
 
-    /** The 4-letter tag at [offset], or null if it is not one. */
+    /** The 4-character tag at [offset] (printable ASCII, such as `minm` or `aeS2`), or null if it is not one. */
     private fun tag(data: ByteArray, offset: Int): String? {
         val chars = CharArray(4) { (data[offset + it].toInt() and 0xFF).toChar() }
-        if (!chars.all { it in 'a'..'z' || it in 'A'..'Z' }) return null
+        if (!chars.all { it in ' '..'~' }) return null
         return String(chars)
     }
 
