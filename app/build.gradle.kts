@@ -42,8 +42,8 @@ android {
         // The projector runs Android 14; targeting its API level keeps the
         // platform behaviour identical to what was tested there.
         targetSdk = 34
-        versionCode = 3
-        versionName = "2.0.1"
+        versionCode = 4
+        versionName = "2.0.2"
 
         ndk {
             // MediaTek TV chips often run a 32-bit userspace on a 64-bit CPU
